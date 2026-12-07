@@ -172,12 +172,24 @@ addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.closest?.('button')) return;
   if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); setActive('gitar'); }
   if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); setActive('today'); }
-  if (e.key === 'f' || e.key === 'F') {
-    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
-  }
+  if (e.key === 'f' || e.key === 'F') { if (fsElement()) exitFs(); else enterFs(); }
+  if (e.key === 'Escape' && fsElement()) exitFs();
 });
 addEventListener('keyup', e => { if (e.key === ' ') e.preventDefault(); });
-document.addEventListener('fullscreenchange', () => document.body.classList.toggle('present', !!document.fullscreenElement));
+// Fullscreen helpers: unprefixed API with the webkit fallback (older Safari).
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+function enterFs() {
+  const el = document.documentElement;
+  const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.();
+  p?.catch?.(() => {});
+}
+function exitFs() {
+  const p = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen?.();
+  p?.catch?.(() => {});
+}
+const onFsChange = () => document.body.classList.toggle('present', !!fsElement());
+document.addEventListener('fullscreenchange', onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
 
 // ---- beats: every beat defines every key ----
 // inflow: PRs/s opened by coding agents. auto: share of routine PRs Gitar approves and merges.
