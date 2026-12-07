@@ -156,7 +156,7 @@ function setActive(id) {
   active = id; document.body.dataset.view = id;
   chapters.forEach(c => c.classList.toggle('active', c.id === id));
   clearTimeout(stepTimer);
-  if (id === 'gitar' && !reduceMotion) { beat = 'gitarReview'; stepTimer = setTimeout(() => { beat = 'gitar'; }, 2200); }
+  if (id === 'gitar' && !reduceMotion) { beat = 'gitarReview'; stepTimer = setTimeout(() => { beat = 'gitar'; }, 1400); }
   else beat = id;
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
 }
@@ -253,24 +253,26 @@ if (renderer) {
   // ---- PR flow simulation ----
   // Human-reviewed PRs share one lane and queue behind each other; review time at the throat scales with PR size
   // (lines of code): an average-size PR takes SERVE seconds. Auto PRs (low and medium risk, handled by Gitar)
-  // take the bypass channel and are never queued.
-  const V = 1.7, VB = 2.4, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3;
+  // take the bypass channel and are never queued. When Gitar arrives, routine PRs already waiting in the queue
+  // peel off into the bypass too (same share as new arrivals, via `u`), at PEEL per second, so the backlog drains.
+  const V = 1.7, VB = 2.4, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3, PEEL = 3;
   let P = [], acc = 0;
   function step(dt) {
     acc = Math.min(acc + live.inflow * dt, 1.5);
     while (acc >= 1) {
       acc -= 1;
       const r = rand(), risk = r < CRIT ? 2 : r < CRIT + MID ? 1 : 0, crit = risk === 2;
-      const auto = !crit && rand() < live.auto, off = rand() * 2 - 1;
+      const u = rand(), auto = !crit && u < live.auto, off = rand() * 2 - 1;
       if (P.length >= MAX) continue;
       if (!auto) { let lead = null; for (let i = P.length - 1; i >= 0; i--) if (!P[i].auto) { lead = P[i]; break; }
         if (lead && lead.x < X0 + GAP) continue; }   // agents are backed up: this PR waits off-screen
       const size = 0.45 + rand() * rand() * 1.6;   // lines of code: most PRs small, a few large (mean AVG_SIZE)
-      P.push({ x: X0, off, risk, crit, auto, size, hold: -1, passed: false });
+      P.push({ x: X0, off, risk, crit, auto, u, size, hold: -1, passed: false, b: auto ? 1 : 0 });
     }
     let ahead = null;
     for (const p of P) {
-      if (p.auto) { p.x += VB * dt; continue; }
+      if (!p.auto && !p.crit && !p.passed && p.u < live.auto && rand() < PEEL * dt) p.auto = true;
+      if (p.auto) { p.b = Math.min(1, p.b + 2.5 * dt); p.x += VB * dt; continue; }
       let nx = p.x + V * dt;
       if (!p.passed && nx >= 0) nx = 0;
       if (ahead) nx = Math.min(nx, ahead.x - GAP);
@@ -345,8 +347,8 @@ if (renderer) {
 
     // PRs
     P.forEach((p, i) => {
-      const y = p.auto ? bypassY(p.x, p.off) : laneY(p.x, p.off);
-      tmp.copy(colInk); if (p.auto) tmp.lerp(colPurple, smooth(p.x, -3.4, -2.9));
+      const y = ease(laneY(p.x, p.off), bypassY(p.x, p.off), smooth(p.b, 0, 1));
+      tmp.copy(colInk).lerp(colPurple, smooth(p.x, -3.4, -2.9) * p.b);
       borders.setColorAt(i, tmp);
       dots.setColorAt(i, colRisk[p.risk]);
       // a PR under review swells and settles slowly so it stands out at the throat
