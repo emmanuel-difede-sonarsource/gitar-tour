@@ -24,18 +24,25 @@
   .rail{font:var(--text-kicker);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 
 
-  .chapter{position:fixed;inset:0;z-index:2;display:flex;align-items:center;padding:96px var(--space-12) var(--space-12);visibility:hidden;pointer-events:none;transition:visibility 0s .4s}
+  .chapter{position:fixed;inset:0;z-index:2;display:flex;align-items:flex-start;padding:84px var(--space-12) var(--space-12);visibility:hidden;pointer-events:none;transition:visibility 0s .4s}
   .chapter.active{visibility:visible;pointer-events:none;transition:none}
   .chapter .copy{pointer-events:auto}
-  .copy{max-width:560px}
+  .copy{max-width:1040px}
+  @media (min-width:761px){
+    .copy{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:var(--space-12);align-items:start}
+    .copy>.kicker,.copy>h1{grid-column:1/-1}
+    .copy>.lead{grid-column:1;margin-bottom:var(--space-4)}
+    .copy>.cols{grid-column:2;grid-row:3;margin-top:var(--space-2)}
+    .copy>.cta{grid-column:1;justify-self:start;margin-top:0}
+  }
   .kicker{font:var(--text-kicker);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 var(--space-4)}
   .kicker.bad{color:var(--attention)}
   h1,h2{margin:0 0 var(--space-6);font-family:var(--font-display);font-weight:400;letter-spacing:-.02em;line-height:.98}
-  h1{font-size:clamp(44px,5.2vw,76px)}
+  h1{font-size:clamp(36px,4vw,56px);margin-bottom:var(--space-4)}
   h2{font-size:clamp(38px,4.6vw,60px)}
   h1 em,h2 em{font-style:italic;color:var(--purple)}
   .lead{font:var(--text-lead);font-size:clamp(20px,2vw,28px);margin:0 0 var(--space-6);color:var(--ink)}
-  .copy p{margin:0 0 var(--space-4);max-width:480px}
+  .copy p{margin:0 0 var(--space-4);max-width:640px}
   .caption{font:var(--text-caption);color:var(--muted)}
 
   .card{background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius-card);padding:var(--space-6);margin-top:var(--space-4);max-width:480px}
@@ -46,7 +53,7 @@
   .cta{display:inline-block;margin-top:var(--space-4);padding:var(--space-3) var(--space-6);background:var(--ink);color:var(--cream);border:0;border-radius:var(--radius-base);font:var(--text-kicker);font-size:12px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
   .cta.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
   .cta:focus-visible{outline:2px solid var(--purple);outline-offset:3px}
-  .cols{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4);max-width:520px;margin-top:var(--space-6)}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4);max-width:640px;margin-top:var(--space-4)}
   .cols b{display:block;font:var(--text-kicker);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:var(--space-2)}
   .cols span{font:var(--text-caption);font-size:18px}
 
@@ -196,11 +203,12 @@ if (renderer) {
   // human reviewers around the throat, drawn as people (head + shoulders): ink = fully busy, paper = offloaded
   const personMat = new THREE.MeshBasicMaterial({ color: C.ink });
   const headGeo = new THREE.CircleGeometry(0.09, 24), shouldersGeo = new THREE.CircleGeometry(0.2, 32, 0, Math.PI);
+  const persons = [];
   [[-0.55, 0.65], [0.55, 0.65], [-0.55, -0.65], [0.55, -0.65]].forEach(([x, y]) => {
     const g = new THREE.Group(); g.position.set(x, y, 0.01);
     const head = new THREE.Mesh(headGeo, personMat), shoulders = new THREE.Mesh(shouldersGeo, personMat);
     head.position.y = 0.12; shoulders.position.y = -0.17;
-    g.add(head, shoulders); world.add(g);
+    g.add(head, shoulders); world.add(g); persons.push(g);
   });
 
   // PRs: one instanced dot each; critical PRs are larger and get a purple ring when Gitar assists
@@ -273,6 +281,8 @@ if (renderer) {
   const ease = (a, b, t) => a + (b - a) * t;
   const clock = new THREE.Clock();
   let running = true, first = true, warmedFor = null;
+  const fit = { sx: null, sy: 1, y: 0 };
+  let sqx = 1;
   document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) loop(); });
 
   function frame() {
@@ -284,12 +294,26 @@ if (renderer) {
 
     const wide = innerWidth > 760;
     const aspect = innerWidth / innerHeight;
-    world.scale.setScalar(wide ? 1 : THREE.MathUtils.clamp(5.1 * aspect / 4.2, 0.4, 1));
-    world.position.x = wide ? 2.6 : 0;
-    world.position.y = wide ? 0 : 2.2;
+    if (wide) {
+      // fill the space under the copy: fit the pipe (x ±3.8, y -1.95..2.25 incl. labels) into it
+      const cp = document.querySelector('.chapter.active .copy');
+      const ppu = innerHeight / (2 * live.camZ * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      const top = (cp ? cp.offsetTop + cp.offsetHeight : 0) + 24, bottom = innerHeight - 40;
+      // height sets the scale; width is filled by stretching x, and children counter-scale so dots and people stay round
+      const sy = Math.min((bottom - top) / (4.2 * ppu), 2.2);
+      const sx = Math.max(sy, (innerWidth - 96) / (7.9 * ppu));
+      const py = -((top + bottom) / 2 - innerHeight / 2) / ppu - 0.15 * sy;
+      if (fit.sx == null || reduceMotion) { fit.sx = sx; fit.sy = sy; fit.y = py; } else { fit.sx = ease(fit.sx, sx, k); fit.sy = ease(fit.sy, sy, k); fit.y = ease(fit.y, py, k); }
+      world.scale.set(fit.sx, fit.sy, 1); world.position.set(0, fit.y, 0);
+      sqx = fit.sy / fit.sx;
+    } else {
+      world.scale.setScalar(THREE.MathUtils.clamp(5.1 * aspect / 4.2, 0.4, 1));
+      world.position.set(0, 2.2, 0); sqx = 1;
+    }
     world.rotation.y = reduceMotion ? 0 : Math.sin(t * 0.3) * 0.06 * live.drift;
     camera.position.set(live.camX, 0, live.camZ + (wide ? 0 : 3));
     camera.lookAt(live.camX, 0, 0);
+    persons.forEach(g => g.scale.x = sqx);
     world.updateMatrixWorld(true);
 
     // PRs
@@ -298,9 +322,9 @@ if (renderer) {
       if (p.auto) tmp.copy(colInk).lerp(colPurple, smooth(p.x, -3.4, -2.9)).lerp(colGood, smooth(p.x, 2.6, 3.3));
       else tmp.copy(colInk).lerp(colGood, smooth(p.x, 1.2, 2.0));
       dots.setColorAt(i, tmp);
-      dummy.position.set(p.x, y, 0.03); dummy.scale.setScalar(p.crit ? 1.45 : 1); dummy.updateMatrix();
+      dummy.position.set(p.x, y, 0.03); dummy.scale.set((p.crit ? 1.45 : 1) * sqx, p.crit ? 1.45 : 1, 1); dummy.updateMatrix();
       dots.setMatrixAt(i, dummy.matrix);
-      dummy.scale.setScalar(p.crit && p.x < 2 ? 1 : 0); dummy.updateMatrix();
+      { const rs = p.crit && p.x < 2 ? 1 : 0; dummy.scale.set(rs * sqx, rs, 1); } dummy.updateMatrix();
       rings.setMatrixAt(i, dummy.matrix);
     });
     dots.count = rings.count = P.length;
