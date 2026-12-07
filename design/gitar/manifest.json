@@ -1,0 +1,101 @@
+{
+  "manifestVersion": 3,
+  "name": "Gitar",
+  "namespace": "Gitar",
+  "files": [
+    "assets/Logos/README.md",
+    "assets/Pulse/README.md",
+    "tokens.css"
+  ],
+  "libraries": [],
+  "components": [],
+  "assetGroups": [
+    {
+      "name": "Logos",
+      "tile": "l",
+      "order": [
+        "gitar-lockup-ink.svg",
+        "gitar-lockup-cream.svg",
+        "gitar-icon-purple.svg",
+        "gitar-icon-cream.svg"
+      ],
+      "files": [
+        {
+          "path": "assets/Logos/gitar-lockup-ink.svg",
+          "id": "366090ba715d6844b56ef297ec90ff84"
+        },
+        {
+          "path": "assets/Logos/gitar-lockup-cream.svg",
+          "id": "cc1b8d803c47c02bae36d956d83b88d7"
+        },
+        {
+          "path": "assets/Logos/gitar-icon-purple.svg",
+          "id": "b4cd4b53e8ba4c80dbeff639a5e30927"
+        },
+        {
+          "path": "assets/Logos/gitar-icon-cream.svg",
+          "id": "516ff19d4680f79ea4e24a9903259cfc"
+        }
+      ]
+    },
+    {
+      "name": "Pulse",
+      "tile": "s",
+      "order": [
+        "gitar-pulse-ink.svg",
+        "gitar-pulse-cream.svg"
+      ],
+      "files": [
+        {
+          "path": "assets/Pulse/gitar-pulse-ink.svg",
+          "id": "315cb89d0fd2e3c3dc5b35598da07c1e"
+        },
+        {
+          "path": "assets/Pulse/gitar-pulse-cream.svg",
+          "id": "9d2ccbf8e16acb1cde0794c1779f2038"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "files": {
+      "assets/Logos/gitar-icon-cream.svg": {
+        "store": "blob",
+        "id": "516ff19d4680f79ea4e24a9903259cfc",
+        "bytes": 1365,
+        "type": "image/svg+xml"
+      },
+      "assets/Logos/gitar-icon-purple.svg": {
+        "store": "blob",
+        "id": "b4cd4b53e8ba4c80dbeff639a5e30927",
+        "bytes": 1365,
+        "type": "image/svg+xml"
+      },
+      "assets/Logos/gitar-lockup-cream.svg": {
+        "store": "blob",
+        "id": "cc1b8d803c47c02bae36d956d83b88d7",
+        "bytes": 5090,
+        "type": "image/svg+xml"
+      },
+      "assets/Logos/gitar-lockup-ink.svg": {
+        "store": "blob",
+        "id": "366090ba715d6844b56ef297ec90ff84",
+        "bytes": 5096,
+        "type": "image/svg+xml"
+      },
+      "assets/Pulse/gitar-pulse-cream.svg": {
+        "store": "blob",
+        "id": "9d2ccbf8e16acb1cde0794c1779f2038",
+        "bytes": 884,
+        "type": "image/svg+xml"
+      },
+      "assets/Pulse/gitar-pulse-ink.svg": {
+        "store": "blob",
+        "id": "315cb89d0fd2e3c3dc5b35598da07c1e",
+        "bytes": 884,
+        "type": "image/svg+xml"
+      }
+    },
+    "blobBytesUsed": 14684
+  }
+}

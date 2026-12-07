@@ -1,0 +1,140 @@
+/* Gitar — generated from tokens.json */
+:root, [data-theme="light"] {
+  --purple: #6d2a78; /* Gitar purple, the structural brand colour: logo mark, links, headings accents, primary buttons on light. 8.7:1 on bg (light). On dark it fails as text (2:1); use it only as a fill there. */
+  --purple-deep: #34113a; /* Darkest purple. Headings on light grounds; the ink colour of the animated pulse mark. */
+  --green: #25e37c; /* Signature green: alive, automated, resolved. Fills, blips and highlights only. Never text on light (1.6:1); ink text on it is 10:1. */
+  --pink: #f19ffe; /* Accent pink. The dark-mode accent and the docs' light accent. One emphasis per view. */
+  --blue: #9ad7ff; /* Soft blue accent. Secondary highlight fills. */
+  --amber: #f59e0b; /* Warm accent; also the CI chart series and the warning state. */
+  --cream: #fcf7ef; /* Gitar cream, the product's light surface and the colour of marks on dark grounds. */
+  --red: #dc2626; /* Error / destructive in the core palette. 4.49:1 on bg (light): just under 4.5, so use at 600 weight or as a fill with white text. */
+  --bg: #faf6f0; /* Page background (paper on light, near-black on dark). */
+  --surface: #fffdf9; /* Raised card. Depth comes from this tint plus a rule, never from shadow. */
+  --surface-alt: #f2ebe0; /* Second surface: the sunken panel on light, the emphasis card on dark. */
+  --ink: #2c0f31; /* Body and heading text. Purple-black on light (16:1 on bg), never neutral black. Also the inverted card fill. */
+  --muted: #6b5a6e; /* Captions, metadata, mono rails. 5.9:1 on bg light; 4.6:1 on bg dark but only 4.2:1 on surface dark, so on dark cards use it at 18px+ or switch to ink. */
+  --rule: #e2d9cb; /* Hairline borders and dividers (1px). */
+  --accent: var(--purple); /* Interactive accent: links, focus ring, selected state. Violet on dark (4.8:1 on bg, 4.4:1 on surface: large text and controls only there). */
+  --resolved: #0f9d58; /* Green for text and lines meaning resolved / passing. Light value is 3.3:1 on bg: lines, icons and 24px+ text only (kept from source, flagged). */
+  --attention: #ea580c; /* Orange: needs attention, unresolved, risk. Light value 3.3:1 on bg: icons, dots and 24px+ text only (kept from source, flagged). */
+  --success: var(--green); /* Success state fill. */
+  --warning: var(--amber); /* Warning state fill. */
+  --error: #ef4444; /* Error state fill (chart and status). For error text on light use red. */
+  --info: #2563eb; /* Info state; 4.8:1 on bg light. */
+  --chart-1: #8b5cf6; /* Chart series 1 (PRs). Use series in order. */
+  --chart-2: #f43f5e; /* Chart series 2 (Review). */
+  --chart-3: #f59e0b; /* Chart series 3 (CI). */
+  --chart-4: #2563eb; /* Chart series 4 (Comments). */
+  --chart-5: #ea580c; /* Chart series 5. */
+  --shadow-none: none; /* The only elevation. Use rule + surface instead. */
+}
+[data-theme="dark"] {
+  --purple: #6d2a78;
+  --purple-deep: #34113a;
+  --green: #25e37c;
+  --pink: #f19ffe;
+  --blue: #9ad7ff;
+  --amber: #f59e0b;
+  --cream: #fcf7ef;
+  --red: #dc2626;
+  --bg: #0f0f14;
+  --surface: #1b1926;
+  --surface-alt: #2a2536;
+  --ink: #e4e2e8;
+  --muted: #807a8a;
+  --rule: #2a2a38;
+  --accent: #a855f7;
+  --resolved: #64e572;
+  --attention: #fb923c;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --info: #60a5fa;
+  --chart-1: #a78bfa;
+  --chart-2: #fb7185;
+  --chart-3: #fbbf24;
+  --chart-4: #60a5fa;
+  --chart-5: #fb923c;
+}
+:root {
+  --space-1: 4px; /* Icon to label gap. */
+  --space-2: 8px; /* Tight inline gaps, pill padding. */
+  --space-3: 12px; /* Control padding. */
+  --space-4: 16px; /* Card padding (compact), stack gap. */
+  --space-6: 24px; /* Card padding. */
+  --space-8: 32px; /* Section gap. */
+  --space-12: 48px; /* Page and slide gutters. */
+  --space-16: 64px; /* Hero spacing; let it breathe. */
+  --radius-base: 8px; /* Buttons, inputs, small tiles. */
+  --radius-card: 12px; /* Cards and panels. */
+  --radius-pill: 9999px; /* Pills and badges, fully rounded. */
+  --font-display: "DM Serif Display", Georgia, serif;
+  --font-serif: Newsreader, Georgia, serif;
+  --font-sans: Geist, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --text-stat: 400 144px/0.9 var(--font-display); /* The one big numeral. Only ever huge. */
+  --text-title: 400 60px/0.95 var(--font-display); /* Cover and closing titles (3.4 to 3.9rem). One purple-italic emphasis phrase per title. */
+  --text-quote: 400 42px/1.1 var(--font-display); /* Pull-quotes. */
+  --text-heading: 500 40px/1.1 var(--font-serif); /* Section and slide heads (2.2 to 2.9rem). */
+  --text-lead: 400 32px/1.25 var(--font-serif); /* The editorial lead sentence. */
+  --text-caption: italic 400 16px/1.4 var(--font-serif); /* Italic captions. */
+  --text-body: 400 17px/1.5 var(--font-sans); /* Body, card text, UI labels. Geist is the product font, deliberately not Inter. */
+  --text-kicker: 500 11px/1.4 var(--font-mono); /* Kickers, metadata rails, slide numbers; uppercase, tracked (0.62 to 0.72rem). Also code and data. */
+}
+.stat {
+  font-family: var(--font-display);
+  font-size: 144px;
+  line-height: 0.9;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: 60px;
+  line-height: 0.95;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.quote {
+  font-family: var(--font-display);
+  font-size: 42px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.heading {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.lead {
+  font-family: var(--font-serif);
+  font-size: 32px;
+  line-height: 1.25;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}

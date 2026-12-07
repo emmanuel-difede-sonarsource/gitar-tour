@@ -1,0 +1,37 @@
+<!-- @dsCard height=300 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Geist:wght@400;500&display=swap">
+<style>
+  html,body{margin:0;background:var(--bg)}
+  .cover{position:relative;width:960px;height:300px;overflow:hidden;background:var(--bg)}
+  .cover svg{position:absolute;inset:0}
+  .b-purple{fill:var(--purple)} .b-ink{fill:var(--ink)} .b-pink{fill:var(--pink)}
+  .b-green{fill:var(--green)} .b-blue{fill:var(--blue)}
+  .r-card{rx:var(--radius-card)} .r-base{rx:var(--radius-base)} .r-pill{rx:24px}
+  .pulse{fill:none;stroke:var(--bg);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+  .name{position:absolute;left:var(--space-12);bottom:40px;max-width:440px}
+  .name h1{margin:0;font-family:var(--font-display);font-weight:400;font-size:120px;line-height:.92;letter-spacing:-0.02em;color:var(--ink)}
+  .name p{margin:var(--space-2) 0 0;font-family:var(--font-sans);font-size:14px;color:var(--muted)}
+</style>
+<div class="cover">
+  <svg viewBox="0 0 960 300" width="960" height="300" aria-hidden="true">
+    <!--
+      blocks: purple 176x236 (radius-card), ink 204x176 (radius-card), pink 48x136 (radius-base), green 64x48 pill, blue 124x48 (radius-base)
+      arrangement: one tall purple slab bleeding off the top with satellites; ink and blue bleed off the right edge
+      pattern: literal motif, the pulse; README calls the EKG line Gitar's signature, so one pulse cut out of the blocks in bg, ending in a green blip
+      steps/radii: space-4 gaps (16), space-12 inset (48), space-16 (64); radius-card 12, radius-base 8, pill = half of 48
+    -->
+    <rect class="b-purple r-card" x="576" y="-12" width="176" height="236"/>
+    <rect class="b-ink r-card" x="768" y="48" width="204" height="176"/>
+    <rect class="b-pink r-base" x="512" y="176" width="48" height="136"/>
+    <rect class="b-green r-pill" x="768" y="240" width="64" height="48"/>
+    <rect class="b-blue r-base" x="848" y="240" width="124" height="48"/>
+    <polyline class="pulse" points="576,136 640,136 660,96 684,184 704,120 720,136 752,136"/>
+    <polyline class="pulse" points="768,136 860,136 876,104 892,160 904,136 920,136"/>
+    <circle class="b-green" cx="928" cy="136" r="8"/>
+  </svg>
+  <div class="name">
+    <h1>Gitar</h1>
+    <p>AI code review that fixes your code.</p>
+  </div>
+</div>
+<script></script>
