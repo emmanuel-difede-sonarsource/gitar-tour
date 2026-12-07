@@ -18,6 +18,7 @@
   #labels{position:fixed;inset:0;z-index:1;pointer-events:none}
   .node-label{position:absolute;transform:translate(-50%,0);font:var(--text-kicker);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
   .node-label.purple{color:var(--purple)}
+  .node-logo{position:absolute;width:auto;transform:translate(-50%,-50%)}
 
   nav.top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:var(--space-6) var(--space-12)}
   nav.top img{height:30px;display:block}
@@ -72,8 +73,8 @@
   .legend i.sm{width:8px;height:8px} .legend i.lg{width:15px;height:15px;margin-left:4px}
   .legend .risk{display:inline-flex;vertical-align:middle;margin-right:8px;height:9px;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
   .legend .risk b{width:18px;background:var(--success)} .legend .risk b+b{background:var(--warning)} .legend .risk b+b+b{background:var(--error)}
-  .legend i.ring{width:16px;height:16px;background:none;border:1.5px solid var(--purple)}
   .legend i.auto{--c:var(--purple);--f:var(--success)}
+  .legend img{width:14px;height:14px;vertical-align:middle;margin-right:8px}
   .legend svg{width:14px;height:14px;vertical-align:middle;margin-right:8px;fill:var(--ink)}
   #fallback{display:none;position:fixed;inset:0;z-index:0;background:var(--bg)}
 
@@ -132,7 +133,7 @@
     <span><svg viewBox="0 0 16 16"><circle cx="8" cy="4.5" r="2.6"/><path d="M2 14a6 6 0 0 1 12 0z"/></svg>Human reviewer</span>
   </div>
   <div class="grp gitar">
-    <span><i class="ring"></i>Gitar reviews and fixes a critical PR</span>
+    <span><img src="design/gitar/assets/Logos/gitar-icon-purple.svg" alt="">Gitar reviewer</span>
     <span><i class="auto"></i>Gitar approves and merges a low or medium risk PR</span>
   </div>
 </div>
@@ -249,15 +250,14 @@ if (renderer) {
     g.add(head, shoulders); world.add(g); persons.push(g);
   });
 
-  // PRs: one instanced dot each; size = lines of code, fill = risk; critical PRs get a purple ring when Gitar assists
+  // PRs: one instanced dot each; size = lines of code, fill = risk
   const MAX = 160;
   // each PR is a risk-coloured fill inside a bold border: ink, or purple once Gitar takes it
   const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.044, 24), new THREE.MeshBasicMaterial(), MAX);
   const borders = new THREE.InstancedMesh(new THREE.RingGeometry(0.042, 0.075, 32), new THREE.MeshBasicMaterial(), MAX);
-  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.13, 0.15, 24), new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 }), MAX);
-  dots.frustumCulled = borders.frustumCulled = rings.frustumCulled = false;
+  dots.frustumCulled = borders.frustumCulled = false;
   for (let i = 0; i < MAX; i++) { dots.setColorAt(i, colInk); borders.setColorAt(i, colInk); }
-  world.add(dots, borders, rings);
+  world.add(dots, borders);
 
   // ambient drift: faint ink specks
   const N = 120, pos = new Float32Array(N * 3);
@@ -310,10 +310,16 @@ if (renderer) {
     { x: -2.4, y: -1.25, text: 'Coding agents' },
     { x: 0,    y: -1.25, text: 'Human review' },
     { x: 2.3,  y: -1.25, text: 'Shipped' },
-    { x: 0,    y: 2.05,  text: 'Gitar approves and merges', purple: true, vis: () => live.auto },
-    { x: 0,    y: -1.75, text: '+ Gitar reviews and fixes', purple: true, vis: () => live.assist }
+    { x: 0,    y: 2.05,  text: 'Gitar reviews, fixes, approves and merges', purple: true, vis: () => live.auto },
+    { x: 0,    y: -1.75, text: '+ Gitar reviews and fixes', purple: true, vis: () => live.assist },
+    // Gitar joins the review team: one icon, a reviewer's height, between the two top reviewers
+    { x: 0, y: 0.67, halfH: 0.2, logo: true, vis: () => live.assist }
   ];
-  LABELS.forEach(l => { l.el = document.createElement('div'); l.el.className = 'node-label' + (l.purple ? ' purple' : ''); l.el.textContent = l.text; if (l.vis) l.el.style.opacity = 0; labelsEl.appendChild(l.el); });
+  LABELS.forEach(l => {
+    if (l.logo) { l.el = document.createElement('img'); l.el.className = 'node-logo'; l.el.src = 'design/gitar/assets/Logos/gitar-icon-purple.svg'; l.el.alt = ''; }
+    else { l.el = document.createElement('div'); l.el.className = 'node-label' + (l.purple ? ' purple' : ''); l.el.textContent = l.text; }
+    if (l.vis) l.el.style.opacity = 0; labelsEl.appendChild(l.el);
+  });
   const shippedEl = LABELS[2].el;
 
   function resize() {
@@ -364,7 +370,8 @@ if (renderer) {
     // PRs
     P.forEach((p, i) => {
       const y = ease(laneY(p.x, p.off), bypassY(p.x, p.off), smooth(p.b, 0, 1));
-      tmp.copy(colInk).lerp(colPurple, smooth(p.x, -3.4, -2.9) * p.b);
+      // border turns Gitar purple: every PR once Gitar reviews (`assist`), bypass PRs as they enter the tube
+      tmp.copy(colInk).lerp(colPurple, Math.max(live.assist, smooth(p.x, -3.4, -2.9) * p.b));
       borders.setColorAt(i, tmp);
       dots.setColorAt(i, colRisk[p.risk]);
       // a PR under review swells and settles slowly so it stands out at the throat
@@ -377,14 +384,10 @@ if (renderer) {
       borders.setMatrixAt(i, dummy.matrix);
       dummy.position.z = z + 0.0005; dummy.updateMatrix();
       dots.setMatrixAt(i, dummy.matrix);
-      dummy.position.z = z;
-      { const rs = p.crit && p.x < 2 ? s * 0.69 : 0; dummy.scale.set(rs * sqx, rs, 1); } dummy.updateMatrix();
-      rings.setMatrixAt(i, dummy.matrix);
     });
-    dots.count = borders.count = rings.count = P.length;
-    dots.instanceMatrix.needsUpdate = borders.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
+    dots.count = borders.count = P.length;
+    dots.instanceMatrix.needsUpdate = borders.instanceMatrix.needsUpdate = true;
     dots.instanceColor.needsUpdate = borders.instanceColor.needsUpdate = true;
-    rings.material.opacity = live.assist;
     chanFillMat.opacity = chanWallMat.opacity = Math.min(1, live.auto * 3);
 
     // reviewers lighten as routine PRs are offloaded
@@ -399,6 +402,8 @@ if (renderer) {
       v.set(l.x, l.y, 0).applyMatrix4(world.matrixWorld).project(camera);
       l.el.style.left = ((v.x * .5 + .5) * innerWidth) + 'px';
       l.el.style.top = ((-v.y * .5 + .5) * innerHeight) + 'px';
+      if (l.halfH) { const mid = v.y; v.set(l.x, l.y + l.halfH, 0).applyMatrix4(world.matrixWorld).project(camera);
+        l.el.style.height = ((v.y - mid) * innerHeight) + 'px'; }   // twice the projected half-height, in px (NDC spans 2)
     });
 
     renderer.render(scene, camera);
