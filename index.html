@@ -64,19 +64,28 @@
   .chapter.active .reveal:nth-child(4){transition-delay:.15s}
   .chapter.active .reveal:nth-child(5){transition-delay:.2s}
 
-  footer.note{position:fixed;left:var(--space-12);bottom:var(--space-6);z-index:5}
+  .legend{position:fixed;left:var(--space-12);right:var(--space-12);bottom:var(--space-6);z-index:5;display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-8);font:var(--text-kicker);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);pointer-events:none}
+  .legend .grp{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);align-items:center}
+  .legend .grp.gitar{opacity:0;transition:opacity .5s;color:var(--purple)}
+  body[data-view="gitar"] .legend .grp.gitar{opacity:1}
+  .legend i{display:inline-block;vertical-align:middle;margin-right:8px;border-radius:50%;background:var(--ink)}
+  .legend i.sm{width:8px;height:8px} .legend i.lg{width:12px;height:12px}
+  .legend i.ring{width:16px;height:16px;background:none;border:1.5px solid var(--purple)}
+  .legend i.ship{width:8px;height:8px;background:var(--green)}
+  .legend i.auto{width:8px;height:8px;background:var(--purple)}
+  .legend svg{width:14px;height:14px;vertical-align:middle;margin-right:8px;fill:var(--ink)}
   #fallback{display:none;position:fixed;inset:0;z-index:0;background:var(--bg)}
 
   @media (max-width:760px){
     .chapter{align-items:flex-end;padding:96px var(--space-6) var(--space-6)}
     nav.top{padding:var(--space-4) var(--space-6)}
-    footer.note{display:none}
+    .legend{display:none}
     .copy{background:linear-gradient(to top,var(--bg) 70%,transparent);padding-top:var(--space-12);margin:0 calc(-1*var(--space-6));padding-left:var(--space-6);padding-right:var(--space-6)}
   }
   @media (prefers-reduced-motion:reduce){
     .reveal{transform:none}
   }
-  body.present nav.top .rail,body.present footer.note{opacity:0}
+  body.present nav.top .rail,body.present .legend{opacity:0}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -115,7 +124,18 @@
   </section>
 </main>
 
-<footer class="note"><span class="rail">Gitar</span></footer>
+<div class="legend" aria-label="Legend">
+  <div class="grp">
+    <span><i class="sm"></i>One pull request</span>
+    <span><i class="lg"></i>Larger dot: critical PR</span>
+    <span><svg viewBox="0 0 16 16"><circle cx="8" cy="4.5" r="2.6"/><path d="M2 14a6 6 0 0 1 12 0z"/></svg>Human reviewer</span>
+    <span><i class="ship"></i>Shipped</span>
+  </div>
+  <div class="grp gitar">
+    <span><i class="ring"></i>Gitar reviews and fixes a critical PR</span>
+    <span><i class="auto"></i>Gitar approves and merges a routine PR</span>
+  </div>
+</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -132,7 +152,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const chapters = [...document.querySelectorAll('.chapter')];
 let active = 'today', beat = 'today', stepTimer;
 function setActive(id) {
-  active = id;
+  active = id; document.body.dataset.view = id;
   chapters.forEach(c => c.classList.toggle('active', c.id === id));
   clearTimeout(stepTimer);
   if (id === 'gitar' && !reduceMotion) { beat = 'gitarReview'; stepTimer = setTimeout(() => { beat = 'gitar'; }, 2200); }
@@ -298,7 +318,7 @@ if (renderer) {
       // fill the space under the copy: fit the pipe (x ±3.8, y -1.95..2.25 incl. labels) into it
       const cp = document.querySelector('.chapter.active .copy');
       const ppu = innerHeight / (2 * live.camZ * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-      const top = (cp ? cp.offsetTop + cp.offsetHeight : 0) + 24, bottom = innerHeight - 40;
+      const top = (cp ? cp.offsetTop + cp.offsetHeight : 0) + 24, bottom = innerHeight - 76;
       // height sets the scale; width is filled by stretching x, and children counter-scale so dots and people stay round
       const sy = Math.min((bottom - top) / (4.2 * ppu), 2.2);
       const sx = Math.max(sy, (innerWidth - 96) / (7.9 * ppu));
