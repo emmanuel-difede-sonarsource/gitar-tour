@@ -68,11 +68,11 @@
   .legend .grp{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);align-items:center}
   .legend .grp.gitar{opacity:0;transition:opacity .5s;color:var(--purple)}
   body[data-view="gitar"] .legend .grp.gitar{opacity:1}
-  .legend i{display:inline-block;vertical-align:middle;margin-right:8px;border-radius:50%;background:var(--ink)}
-  .legend i.sm{width:8px;height:8px} .legend i.lg{width:12px;height:12px}
+  .legend i{--c:var(--ink);display:inline-block;box-sizing:border-box;vertical-align:middle;margin-right:8px;border-radius:50%;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 50%,var(--bg))}
+  .legend i.sm{width:9px;height:9px;border-width:2px} .legend i.lg{width:13px;height:13px}
   .legend i.ring{width:16px;height:16px;background:none;border:1.5px solid var(--purple)}
-  .legend i.ship{width:8px;height:8px;background:var(--green)}
-  .legend i.auto{width:8px;height:8px;background:var(--purple)}
+  .legend i.ship{--c:var(--green);width:9px;height:9px;border-width:2px}
+  .legend i.auto{--c:var(--purple);width:9px;height:9px;border-width:2px}
   .legend svg{width:14px;height:14px;vertical-align:middle;margin-right:8px;fill:var(--ink)}
   #fallback{display:none;position:fixed;inset:0;z-index:0;background:var(--bg)}
 
@@ -233,11 +233,13 @@ if (renderer) {
 
   // PRs: one instanced dot each; critical PRs are larger and get a purple ring when Gitar assists
   const MAX = 160;
-  const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.075, 16), new THREE.MeshBasicMaterial(), MAX);
+  // each PR is a light fill inside a bold border in its state colour (ink, purple, green)
+  const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.044, 24), new THREE.MeshBasicMaterial(), MAX);
+  const borders = new THREE.InstancedMesh(new THREE.RingGeometry(0.042, 0.075, 32), new THREE.MeshBasicMaterial(), MAX);
   const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.13, 0.15, 24), new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 }), MAX);
-  dots.frustumCulled = rings.frustumCulled = false;
-  for (let i = 0; i < MAX; i++) dots.setColorAt(i, colInk);
-  world.add(dots, rings);
+  dots.frustumCulled = borders.frustumCulled = rings.frustumCulled = false;
+  for (let i = 0; i < MAX; i++) { dots.setColorAt(i, colInk); borders.setColorAt(i, colInk); }
+  world.add(dots, borders, rings);
 
   // ambient drift: faint ink specks
   const N = 120, pos = new Float32Array(N * 3);
@@ -342,19 +344,25 @@ if (renderer) {
       const y = p.auto ? bypassY(p.x, p.off) : laneY(p.x, p.off);
       if (p.auto) tmp.copy(colInk).lerp(colPurple, smooth(p.x, -3.4, -2.9)).lerp(colGood, smooth(p.x, 2.6, 3.3));
       else tmp.copy(colInk).lerp(colGood, smooth(p.x, 1.2, 2.0));
-      dots.setColorAt(i, tmp);
+      borders.setColorAt(i, tmp);
+      dots.setColorAt(i, tmp.lerp(colPaper, 0.5));
       // a PR under review swells and settles slowly so it stands out at the throat
       const reviewing = !p.auto && !p.passed && p.x >= -1e-3;
       p.amp = reduceMotion ? 0 : ease(p.amp || 0, reviewing ? 1 : 0, k);
       const s = p.size * (1 + 0.35 * p.amp * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 1.1)));
-      dummy.position.set(p.x, y, 0.03); dummy.scale.set(s * sqx, s, 1); dummy.updateMatrix();
+      // each PR gets its own depth layer (fill just above its border) so overlapping dots stack cleanly
+      const z = 0.03 + (MAX - i) * 0.001;
+      dummy.position.set(p.x, y, z); dummy.scale.set(s * sqx, s, 1); dummy.updateMatrix();
+      borders.setMatrixAt(i, dummy.matrix);
+      dummy.position.z = z + 0.0005; dummy.updateMatrix();
       dots.setMatrixAt(i, dummy.matrix);
+      dummy.position.z = z;
       { const rs = p.crit && p.x < 2 ? s * 0.69 : 0; dummy.scale.set(rs * sqx, rs, 1); } dummy.updateMatrix();
       rings.setMatrixAt(i, dummy.matrix);
     });
-    dots.count = rings.count = P.length;
-    dots.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
-    dots.instanceColor.needsUpdate = true;
+    dots.count = borders.count = rings.count = P.length;
+    dots.instanceMatrix.needsUpdate = borders.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
+    dots.instanceColor.needsUpdate = borders.instanceColor.needsUpdate = true;
     rings.material.opacity = live.assist;
     chanMat.opacity = Math.min(1, live.auto * 3);
 
