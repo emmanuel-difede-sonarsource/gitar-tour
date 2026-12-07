@@ -219,27 +219,37 @@ if (renderer) {
   const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple);
   const colRisk = [C.low, C.mid, C.crit].map(c => new THREE.Color(c));   // risk 0 low, 1 medium, 2 critical
 
-  // pipe walls
-  const wallMat = new THREE.LineBasicMaterial({ color: C.ink });
-  [1, -1].forEach(sgn => {
-    const pts = []; for (let x = X0; x <= X1 + 0.01; x += 0.1) pts.push(new THREE.Vector3(x, sgn * halfW(x), -0.02));
-    world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wallMat));
+  const band = (lo, hi, keep, z, mat, a = X0, b = X1) => {   // a strip between lo(x) and hi(x) over [a, b] where keep(x)
+    const v = [];
+    for (let x = a; x < b - 1e-6; x += 0.02) {
+      const x2 = Math.min(x + 0.02, b); if (!keep(x) || !keep(x2)) continue;
+      v.push(x, lo(x), z, x2, lo(x2), z, x2, hi(x2), z,  x, lo(x), z, x2, hi(x2), z, x, hi(x), z);
+    }
+    mat.side = THREE.DoubleSide;   // lo may sit above hi (lower walls), which flips the winding
+    world.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), mat));
+  };
+  const all = () => true;
+
+  // main pipe: a faintly ink-tinted bore inside solid ink walls, a fainter inner contour for the tube's
+  // curvature, and a flanged collar at each open end
+  const PIPE_WALL = 0.045, pw = PIPE_WALL / 2;
+  const boreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(colInk, 0.05) });
+  const contourMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(colInk, 0.3) });
+  const wallMat = new THREE.MeshBasicMaterial({ color: C.ink });
+  band(x => -halfW(x), x => halfW(x), all, -0.04, boreMat);
+  [1, -1].forEach(s => {
+    const at = d => x => s * (halfW(x) - d);
+    band(at(0.075), at(0.065), all, -0.035, contourMat);
+    band(at(pw), at(-pw), all, -0.02, wallMat);
+    [[X0, X0 + 0.07], [X1 - 0.07, X1]].forEach(([a, b]) => band(at(pw), at(-0.11), all, -0.02, wallMat, a, b));
   });
 
   // Gitar bypass tube (appears with `auto`): a purple-tinted bore between two solid purple walls. Only the part
   // outside the main pipe is drawn; its opaque bore covers the main wall at the mouth, so it branches off like a tee.
   const chanFillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(new THREE.Color(C.purple), 0.1), transparent: true, opacity: 0 });
   const chanWallMat = new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 });
-  const band = (lo, hi, keep, z, mat) => {   // a strip between lo(x) and hi(x) over the samples where keep(x)
-    const v = [];
-    for (let x = X0; x < X1 - 1e-6; x += 0.02) {
-      const x2 = x + 0.02; if (!keep(x) || !keep(x2)) continue;
-      v.push(x, lo(x), z, x2, lo(x2), z, x2, hi(x2), z,  x, lo(x), z, x2, hi(x2), z, x, hi(x), z);
-    }
-    world.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), mat));
-  };
   const tubeTop = x => tubeC(x) + TUBE_HW, tubeBot = x => tubeC(x) - TUBE_HW, ht = TUBE_WALL / 2;
-  band(x => Math.max(tubeBot(x), halfW(x) - ht), tubeTop, x => tubeTop(x) > halfW(x), -0.015, chanFillMat);
+  band(x => Math.max(tubeBot(x), halfW(x) - pw), tubeTop, x => tubeTop(x) > halfW(x), -0.015, chanFillMat);
   band(x => tubeTop(x) - ht, x => tubeTop(x) + ht, x => Math.abs(x) < 3.2, -0.01, chanWallMat);
   band(x => tubeBot(x) - ht, x => tubeBot(x) + ht, x => tubeBot(x) > halfW(x) - ht, -0.01, chanWallMat);
 
