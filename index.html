@@ -255,7 +255,7 @@ if (renderer) {
   // (lines of code): an average-size PR takes SERVE seconds. Auto PRs (low and medium risk, handled by Gitar)
   // take the bypass channel and are never queued. When Gitar arrives, routine PRs already waiting in the queue
   // peel off into the bypass too (same share as new arrivals, via `u`), at PEEL per second, so the backlog drains.
-  const V = 1.7, VB = 2.4, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3, PEEL = 3;
+  const V = 1.0, VB = 0.7, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3, PEEL = 0.6;
   let P = [], acc = 0;
   function step(dt) {
     acc = Math.min(acc + live.inflow * dt, 1.5);
@@ -272,7 +272,7 @@ if (renderer) {
     let ahead = null;
     for (const p of P) {
       if (!p.auto && !p.crit && !p.passed && p.u < live.auto && rand() < PEEL * dt) p.auto = true;
-      if (p.auto) { p.b = Math.min(1, p.b + 2.5 * dt); p.x += VB * dt; continue; }
+      if (p.auto) { p.b = Math.min(1, p.b + 0.7 * dt); p.x += VB * dt; continue; }
       let nx = p.x + V * dt;
       if (!p.passed && nx >= 0) nx = 0;
       if (ahead) nx = Math.min(nx, ahead.x - GAP);
