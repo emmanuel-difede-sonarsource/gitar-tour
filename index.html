@@ -76,7 +76,7 @@
   .legend i.sm{width:8px;height:8px} .legend i.lg{width:15px;height:15px;margin-left:4px}
   .legend .risk{display:inline-flex;vertical-align:middle;margin-right:8px;height:9px;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
   .legend .risk b{width:18px;background:var(--success)} .legend .risk b+b{background:var(--warning)} .legend .risk b+b+b{background:var(--error)}
-  .legend i.auto{--c:var(--purple);--f:var(--success)}
+  .legend .chan{display:inline-block;vertical-align:middle;margin-right:8px;width:26px;height:9px;border-block:2px solid var(--purple);background:color-mix(in srgb,var(--purple) 10%,var(--bg))}
   .legend img{width:14px;height:14px;vertical-align:middle;margin-right:8px}
   .legend svg{width:14px;height:14px;vertical-align:middle;margin-right:8px;fill:var(--ink)}
   #fallback{display:none;position:fixed;inset:0;z-index:0;background:var(--bg)}
@@ -137,7 +137,7 @@
   </div>
   <div class="grp gitar">
     <span><img src="design/gitar/assets/Logos/gitar-icon-purple.svg" alt="">Gitar reviewer</span>
-    <span><i class="auto"></i>Gitar approves and merges a low or medium risk PR</span>
+    <span><span class="chan"></span>Fully automated by Gitar: reviewed, fixed, approved and merged</span>
   </div>
 </div>
 
