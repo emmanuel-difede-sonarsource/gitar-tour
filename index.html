@@ -153,16 +153,14 @@ const C = {
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ---- two states: today, gitar. A button switches; Gitar arrives in two steps (review help, then bypass) ----
+// ---- two states: today, gitar. A button switches; the scene jumps straight to the new state's steady flow ----
 const chapters = [...document.querySelectorAll('.chapter')];
-let active = null, beat = 'today', stepTimer;
+let active = null, beat = 'today';
 function setActive(id) {
   if (id === active) return;
   active = id; document.body.dataset.view = id;
   chapters.forEach(c => c.classList.toggle('active', c.id === id));
-  clearTimeout(stepTimer);
-  if (id === 'gitar' && !reduceMotion) { beat = 'gitarReview'; stepTimer = setTimeout(() => { beat = 'gitar'; }, 1400); }
-  else beat = id;
+  beat = id;
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => setActive(b.dataset.go)));
@@ -185,7 +183,6 @@ document.addEventListener('fullscreenchange', () => document.body.classList.togg
 // assist: how much Gitar speeds up human review (it reviews and fixes every PR before a human sees it).
 const BEATS = {
   today:       { inflow: 2.8, auto: 0,   assist: 0, camX: 0, camZ: 11,   drift: 0.4 },
-  gitarReview: { inflow: 2.8, auto: 0,   assist: 1, camX: 0, camZ: 11,   drift: 0.4 },
   gitar:       { inflow: 2.8, auto: 0.9, assist: 1, camX: 0, camZ: 11.5, drift: 0.7 }
 };
 const live = structuredClone(BEATS.today);
@@ -287,7 +284,8 @@ if (renderer) {
   // (lines of code): an average-size PR takes SERVE seconds. Auto PRs (low and medium risk, handled by Gitar)
   // take the bypass channel and are never queued. When Gitar arrives, routine PRs already waiting in the queue
   // peel off into the bypass too (same share as new arrivals, via `u`), at PEEL per second, so the backlog drains.
-  const V = 1.0, VB = 0.7, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3, PEEL = 0.6;
+  // SPEED scales sim time against wall-clock time: 0.5 plays the whole flow at half speed
+  const SPEED = 0.5, V = 1.0, VB = 0.7, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3, PEEL = 0.6;
   let P = [], acc = 0;
   function step(dt) {
     acc = Math.min(acc + live.inflow * dt, 1.5);
@@ -318,7 +316,9 @@ if (renderer) {
     P = P.filter(p => p.x < X1 + 0.2);
   }
   const warm = sec => { for (let i = 0; i < sec / 0.05; i++) step(0.05); };
-  warm(12);
+  // on a mode switch, every dot goes straight to where that mode's steady flow puts it: snap `live` to the
+  // beat and replay the sim from empty for long enough to fill the pipe
+  const jumpTo = b => { Object.assign(live, BEATS[b]); P = []; acc = 0; warm(15); };
 
   // HTML labels (text never goes in WebGL)
   const labelsEl = document.getElementById('labels');
@@ -360,17 +360,16 @@ if (renderer) {
   const v = new THREE.Vector3(), dummy = new THREE.Object3D(), tmp = new THREE.Color();
   const ease = (a, b, t) => a + (b - a) * t;
   const clock = new THREE.Clock();
-  let running = true, first = true, warmedFor = null;
+  let running = true, first = true, warmedFor = null, simT = 0;
   const fit = { sx: null, sy: 1, y: 0 };
   let sqx = 1;
   document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) loop(); });
 
   function frame() {
-    const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-    const target = BEATS[beat] || BEATS.today;
+    const dt = Math.min(clock.getDelta(), 0.05);
     const k = reduceMotion ? 1 : 1 - Math.pow(0.001, dt);
-    for (const key in target) live[key] = ease(live[key], target[key], k);
-    if (reduceMotion) { if (warmedFor !== beat) { warm(15); warmedFor = beat; } } else step(dt);
+    if (warmedFor !== beat) { jumpTo(beat); warmedFor = beat; } else if (!reduceMotion) step(dt * SPEED);
+    const t = simT += dt * SPEED;
 
     const wide = innerWidth > 760;
     const aspect = innerWidth / innerHeight;
