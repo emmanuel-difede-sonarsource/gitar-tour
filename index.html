@@ -216,7 +216,7 @@ if (renderer) {
   const rise = (x, a, b) => smooth(x, -b, -a) * (1 - smooth(x, a, b));
   const tubeC = x => { const c0 = halfW(x) - TUBE_HW; return c0 + (1.5 - c0) * rise(x, 2.4, 3.2); };
   const bypassY = (x, o) => { const l = laneY(x, o); return l + (tubeC(x) - l) * rise(x, 2.8, 3.45); };
-  const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple), colPaper = new THREE.Color(C.bg);
+  const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple);
   const colRisk = [C.low, C.mid, C.crit].map(c => new THREE.Color(c));   // risk 0 low, 1 medium, 2 critical
 
   // pipe walls
@@ -243,7 +243,7 @@ if (renderer) {
   band(x => tubeTop(x) - ht, x => tubeTop(x) + ht, x => Math.abs(x) < 3.2, -0.01, chanWallMat);
   band(x => tubeBot(x) - ht, x => tubeBot(x) + ht, x => tubeBot(x) > halfW(x) - ht, -0.01, chanWallMat);
 
-  // human reviewers around the throat, drawn as people (head + shoulders): ink = fully busy, paper = offloaded
+  // human reviewers around the throat, drawn as people (head + shoulders) in solid ink
   const personMat = new THREE.MeshBasicMaterial({ color: C.ink });
   const headGeo = new THREE.CircleGeometry(0.09, 24), shouldersGeo = new THREE.CircleGeometry(0.2, 32, 0, Math.PI);
   const persons = [];
@@ -408,10 +408,6 @@ if (renderer) {
     dots.instanceMatrix.needsUpdate = borders.instanceMatrix.needsUpdate = true;
     dots.instanceColor.needsUpdate = borders.instanceColor.needsUpdate = true;
     chanFillMat.opacity = chanWallMat.opacity = Math.min(1, live.auto * 3);
-
-    // reviewers lighten as routine PRs are offloaded
-    tmp.copy(colInk).lerp(colPaper, live.auto * 0.7);
-    personMat.color.copy(tmp);
 
     // review clock
     clockEl.style.opacity = rev ? 1 : 0;
