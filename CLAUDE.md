@@ -20,11 +20,11 @@ Exported from Claude Desktop (not editable from this session; Artifacts are unav
 ## How `index.html` works
 
 - **Chapters = slides.** Each `<section class="chapter" id data-beat>` is one full-viewport scroll-snapped slide. An `IntersectionObserver` sets the active chapter; `.active` triggers the `.reveal` fade/rise and the pulse draw-on. Arrow/PageUp/PageDown/Space navigate, `F` toggles fullscreen, deep links are `#id`.
-- **Beats drive the scene.** `BEATS[<data-beat>]` holds numeric targets (`fail`, `fix`, `merge`, `comment`, `camX`, `camZ`, `drift`). The render loop eases the `live` object toward the active beat, and the scene reads only `live`. Every beat must define every key (a missing key eases to `NaN`). Add a slide by adding a chapter plus a matching `BEATS` entry.
-- **One scene that morphs, not one per slide:** a five-node PR chain (PR opened → Build → Tests → Review → Merge). `fail` tints the Tests node orange, `fix` drops a green commit onto it and turns downstream nodes green, `merge` grows the merge dot and halo.
-- **Text never goes in WebGL.** Node labels and the comment-bubble caption are DOM elements repositioned each frame by projecting 3D points to screen space.
+- **Beats drive the scene.** `BEATS[<data-beat>]` holds numeric targets (`inflow`, `auto`, `assist`, `camX`, `camZ`, `drift`). The render loop eases the `live` object toward the active beat, and the sim/scene read only `live`. Every beat must define every key (a missing key eases to `NaN`). Add a slide by adding a chapter plus a matching `BEATS` entry.
+- **One scene that morphs, not one per slide:** a pipe. Coding agents pour PRs in on the left (`inflow`), human review is the narrow throat in the middle (a 1D queue, each PR waits `SERVE` seconds, four reviewer rings), shipped PRs leave on the right. `assist` shortens review of critical PRs (larger dots, purple ring); `auto` is the share of routine PRs that take Gitar's purple bypass channel straight to merge. Throughput emerges from the sim, no hard-coded numbers.
+- **Text never goes in WebGL.** Pipe labels are DOM elements repositioned each frame by projecting 3D points to screen space.
 - Keep: `scene.background` (not `setClearColor`), pixel ratio capped at 2, seeded RNG instead of `Math.random`, loop paused when the tab is hidden, `prefers-reduced-motion` respected, WebGL-failure fallback, `<html data-scene="ready">` set after the first frame.
-- Wide layout shifts the 3D chain right (`world.position.x`) so the copy column on the left stays clear; below 760px the copy moves to the bottom. If you change chain width or camera distance, re-check the right edge against the slide dots.
+- Wide layout shifts the 3D pipe right (`world.position.x`) so the copy column on the left stays clear; below 760px the copy moves to the bottom. If you change pipe width or camera distance, re-check the right edge against the slide dots.
 
 ## Previewing / verifying
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gitar: fixes, not comments</title>
-<meta name="description" content="Gitar is AI code review that fixes your code: it pushes the fix for broken builds, failing tests and review feedback straight to the pull request.">
+<title>Gitar: more PRs merged, faster</title>
+<meta name="description" content="Gitar raises pull request throughput by automating the work at the PR level: comments, fixes, approval and merge.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Newsreader:ital,wght@0,400;0,500;1,400&family=Geist:wght@400;500&family=Geist+Mono:wght@500&display=swap">
@@ -16,11 +16,8 @@
   #stage{position:fixed;inset:0;z-index:0}
   #stage canvas{display:block;width:100%;height:100%}
   #labels{position:fixed;inset:0;z-index:1;pointer-events:none}
-  .node-label{position:absolute;transform:translate(-50%,0);font:var(--text-kicker);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap;transition:color .4s}
-  .node-label.bad{color:var(--attention)}
-  .node-label.ok{color:var(--resolved)}
-  .bubble{position:absolute;transform:translate(-50%,-100%);font:var(--text-caption);color:var(--muted);white-space:nowrap;opacity:0;transition:opacity .4s}
-  .bubble.show{opacity:1}
+  .node-label{position:absolute;transform:translate(-50%,0);font:var(--text-kicker);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+  .node-label.purple{color:var(--purple)}
 
   nav.top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:var(--space-6) var(--space-12)}
   nav.top img{height:30px;display:block}
@@ -103,30 +100,30 @@
 <main>
   <section class="chapter" id="intro" data-beat="intro" aria-label="Gitar">
     <div class="copy">
-      <p class="kicker reveal">AI code review</p>
-      <h1 class="reveal">Code review that <em>fixes</em> your code</h1>
+      <p class="kicker reveal">PR automation</p>
+      <h1 class="reveal">Ship more PRs, <em>faster</em></h1>
       <svg class="pulse reveal" viewBox="0 0 360 48" aria-hidden="true">
         <path d="M0 24 H120 L140 6 L164 42 L184 14 L200 24 H300"/>
         <circle cx="312" cy="24" r="7"/>
       </svg>
-      <p class="lead reveal">Gitar goes past comments. It pushes the fix to your pull request.</p>
+      <p class="lead reveal">Gitar automates the pull request: it comments, fixes, approves and merges, so your team&rsquo;s throughput goes up.</p>
     </div>
   </section>
 
-  <section class="chapter" id="problem" data-beat="problem" aria-label="The problem">
+  <section class="chapter" id="problem" data-beat="problem" aria-label="The bottleneck">
     <div class="copy">
-      <p class="kicker bad reveal">Where it stalls</p>
-      <h2 class="reveal">Builds break. <em>Reviews</em> stall.</h2>
-      <p class="lead reveal">A failing test, a broken build, a review note. Every one sends a developer back to the PR.</p>
-      <p class="reveal">Most review tools stop at a comment. Someone still has to read it, context-switch, fix it and push again.</p>
+      <p class="kicker bad reveal">The bottleneck</p>
+      <h2 class="reveal">Agents write more. <em>Humans</em> review the same.</h2>
+      <p class="lead reveal">Coding agents open PRs faster than any team can review them. Every PR still waits for a person.</p>
+      <p class="reveal">All the reviewer time is already spoken for, so the queue grows and less code ships than expected.</p>
     </div>
   </section>
 
-  <section class="chapter" id="fix" data-beat="fix" aria-label="The fix">
+  <section class="chapter" id="critical" data-beat="critical" aria-label="Critical PRs">
     <div class="copy">
-      <p class="kicker reveal">What Gitar does</p>
-      <h2 class="reveal">Gitar pushes <em>the fix</em></h2>
-      <p class="lead reveal">It reads the failure, writes the change and commits it to the same pull request.</p>
+      <p class="kicker reveal">Critical PRs</p>
+      <h2 class="reveal">Review and fixes, <em>where it matters</em></h2>
+      <p class="lead reveal">Gitar reviews, comments and pushes fixes, so the developer&rsquo;s review starts from a checked PR and takes less time.</p>
       <div class="card reveal">
         <pre><span class="del">- const token = req.headers.auth</span>
 <span class="add">+ const token = req.headers.authorization</span>
@@ -136,14 +133,22 @@
     </div>
   </section>
 
-  <section class="chapter" id="trust" data-beat="trust" aria-label="Why teams trust it">
+  <section class="chapter" id="routine" data-beat="routine" aria-label="Routine PRs">
     <div class="copy">
-      <p class="kicker reveal">For engineers and managers</p>
-      <h2 class="reveal">Fewer detours, <em>faster</em> merges</h2>
-      <p class="lead reveal">The fix lands as a normal commit. Your team reviews it like any other change.</p>
+      <p class="kicker reveal">Low and medium risk PRs</p>
+      <h2 class="reveal">Fully <em>automated</em></h2>
+      <p class="lead reveal">Gitar reviews, fixes, approves and merges them end to end, so developers can concentrate on the work that needs them.</p>
+    </div>
+  </section>
+
+  <section class="chapter" id="throughput" data-beat="throughput" aria-label="The result">
+    <div class="copy">
+      <p class="kicker reveal">The result</p>
+      <h2 class="reveal">More PRs <em>shipped</em></h2>
+      <p class="lead reveal">The bottleneck opens, so the productivity of your coding agents actually reaches production.</p>
       <div class="cols reveal">
-        <div><b>Developers</b><span>Stay in flow. No round trip for routine fixes.</span></div>
-        <div><b>Managers</b><span>Less waiting on CI. PRs reach merge sooner.</span></div>
+        <div><b>Developers</b><span>Focus on critical work, with less review time per PR.</span></div>
+        <div><b>Managers</b><span>Higher PR throughput from the same team.</span></div>
       </div>
     </div>
   </section>
@@ -152,7 +157,7 @@
     <div class="copy">
       <p class="kicker reveal">Next step</p>
       <h2 class="reveal">Try it on <em>one repo</em></h2>
-      <p class="lead reveal">Pick a repository with a noisy CI. See the first fix land on a real pull request.</p>
+      <p class="lead reveal">Pick a repository with a busy PR queue. See Gitar take PRs from open to merged.</p>
       <a class="cta reveal" href="https://gitar.ai" target="_blank" rel="noopener">Start a pilot</a>
     </div>
   </section>
@@ -198,16 +203,19 @@ addEventListener('keydown', e => {
 document.addEventListener('fullscreenchange', () => document.body.classList.toggle('present', !!document.fullscreenElement));
 
 // ---- beats: every beat defines every key ----
+// inflow: PRs/s opened by coding agents. auto: share of routine PRs Gitar approves and merges.
+// assist: how much Gitar speeds up human review of critical PRs.
 const BEATS = {
-  intro:   { fail: 0, fix: 0, merge: 0, comment: 0, camX: 0, camZ: 12,   drift: 1 },
-  problem: { fail: 1, fix: 0, merge: 0, comment: 1, camX: 0, camZ: 11,   drift: 0.4 },
-  fix:     { fail: 1, fix: 1, merge: 0, comment: 0, camX: 0, camZ: 11,   drift: 0.4 },
-  trust:   { fail: 1, fix: 1, merge: 0.6, comment: 0, camX: 0, camZ: 11.5, drift: 0.7 },
-  next:    { fail: 1, fix: 1, merge: 1, comment: 0, camX: 0, camZ: 11,   drift: 0.2 }
+  intro:      { inflow: 0.55, auto: 0,   assist: 0, camX: 0, camZ: 12,   drift: 1 },
+  problem:    { inflow: 2.8,  auto: 0,   assist: 0, camX: 0, camZ: 11,   drift: 0.4 },
+  critical:   { inflow: 2.8,  auto: 0,   assist: 1, camX: 0, camZ: 11,   drift: 0.4 },
+  routine:    { inflow: 2.8,  auto: 0.9, assist: 1, camX: 0, camZ: 11,   drift: 0.4 },
+  throughput: { inflow: 2.8,  auto: 0.9, assist: 1, camX: 0, camZ: 11.5, drift: 0.7 },
+  next:       { inflow: 2.8,  auto: 0.9, assist: 1, camX: 0, camZ: 11,   drift: 0.2 }
 };
 const live = structuredClone(BEATS.intro);
 
-// ---- scene ----
+// ---- scene: a pipe. Agents pour PRs in on the left, human review is the throat, shipped PRs leave on the right ----
 const stage = document.getElementById('stage');
 let renderer;
 try {
@@ -226,47 +234,40 @@ if (renderer) {
   let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const world = new THREE.Group(); scene.add(world);
 
-  const NODES = [
-    { x: -3.6, label: 'PR opened' }, { x: -1.8, label: 'Build' }, { x: 0, label: 'Tests', key: true },
-    { x: 1.8, label: 'Review' }, { x: 3.6, label: 'Merge' }
-  ];
-  const yAt = x => Math.sin(x * 0.7) * 0.5;
-  const inkMat = new THREE.LineBasicMaterial({ color: C.ink });
-  const colInk = new THREE.Color(C.ink), colBad = new THREE.Color(C.attention), colGood = new THREE.Color(C.green), colPaper = new THREE.Color(C.bg);
+  const X0 = -3.6, X1 = 3.6;
+  const smooth = THREE.MathUtils.smoothstep;
+  const halfW = x => 0.3 + 0.55 * smooth(Math.abs(x), 0.4, 2.0);          // pipe half-width: wide, narrow throat, wide
+  const laneY = (x, o) => o * (halfW(x) - 0.1);
+  const bypassY = (x, o) => { const l = laneY(x, o); return l + (1.5 - l) * smooth(x, -3.2, -2.4) * (1 - smooth(x, 2.4, 3.2)); };
+  const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple), colGood = new THREE.Color(C.green), colPaper = new THREE.Color(C.bg);
 
-  // links
-  const pts = []; for (let x = -3.6; x <= 3.61; x += 0.1) pts.push(new THREE.Vector3(x, yAt(x), -0.02));
-  world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), inkMat));
-
-  // nodes: ring + core
-  NODES.forEach(n => {
-    n.y = yAt(n.x);
-    const g = new THREE.Group(); g.position.set(n.x, n.y, 0);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.37, 48), new THREE.MeshBasicMaterial({ color: C.ink }));
-    n.core = new THREE.Mesh(new THREE.CircleGeometry(0.28, 40), new THREE.MeshBasicMaterial({ color: C.bg }));
-    n.core.position.z = 0.01; ring.position.z = 0.02; g.add(n.core, ring); world.add(g); n.group = g;
+  // pipe walls
+  const wallMat = new THREE.LineBasicMaterial({ color: C.ink });
+  [1, -1].forEach(sgn => {
+    const pts = []; for (let x = X0; x <= X1 + 0.01; x += 0.1) pts.push(new THREE.Vector3(x, sgn * halfW(x), -0.02));
+    world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wallMat));
   });
-  const tests = NODES[2], merge = NODES[4];
 
-  // comment bubble (line art) near the failing node, "stops here"
-  const bubble = new THREE.Group();
-  const bp = [[-.5,.3],[.5,.3],[.5,-.3],[-.1,-.3],[-.3,-.55],[-.3,-.3],[-.5,-.3],[-.5,.3]].map(([x, y]) => new THREE.Vector3(x, y, 0));
-  const bubMat = new THREE.LineBasicMaterial({ color: C.muted, transparent: true, opacity: 0 });
-  bubble.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bp), bubMat));
-  [0.12, -0.04].forEach(y => bubble.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.32, y, 0), new THREE.Vector3(.32, y, 0)]), bubMat)));
-  bubble.position.set(tests.x, tests.y + 1.6, 0); world.add(bubble);
+  // Gitar bypass channel (appears with `auto`)
+  const chanMat = new THREE.LineBasicMaterial({ color: C.purple, transparent: true, opacity: 0 });
+  { const pts = []; for (let x = -3.2; x <= 3.21; x += 0.1) pts.push(new THREE.Vector3(x, bypassY(x, 0), -0.02));
+    world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), chanMat)); }
 
-  // fix commit: green dot that falls onto the failing node
-  const commit = new THREE.Mesh(new THREE.CircleGeometry(0.16, 32), new THREE.MeshBasicMaterial({ color: C.green, transparent: true }));
-  world.add(commit);
-  const trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: C.green, transparent: true }));
-  world.add(trail);
+  // human reviewers around the throat: filled = fully busy, paper = offloaded
+  const REVIEWERS = [[-0.55, 0.65], [0.55, 0.65], [-0.55, -0.65], [0.55, -0.65]].map(([x, y]) => {
+    const g = new THREE.Group(); g.position.set(x, y, 0);
+    const core = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), new THREE.MeshBasicMaterial({ color: C.ink }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.225, 32), new THREE.MeshBasicMaterial({ color: C.ink }));
+    core.position.z = 0.01; ring.position.z = 0.02; g.add(core, ring); world.add(g); return core;
+  });
 
-  // merge dot + halo
-  const mdot = new THREE.Mesh(new THREE.CircleGeometry(0.5, 40), new THREE.MeshBasicMaterial({ color: C.green, transparent: true }));
-  mdot.position.set(merge.x, merge.y, 0.01); world.add(mdot);
-  const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.66, 56), new THREE.MeshBasicMaterial({ color: C.green, transparent: true }));
-  halo.position.copy(mdot.position); world.add(halo);
+  // PRs: one instanced dot each; critical PRs are larger and get a purple ring when Gitar assists
+  const MAX = 160;
+  const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.075, 16), new THREE.MeshBasicMaterial(), MAX);
+  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.13, 0.15, 24), new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 }), MAX);
+  dots.frustumCulled = rings.frustumCulled = false;
+  for (let i = 0; i < MAX; i++) dots.setColorAt(i, colInk);
+  world.add(dots, rings);
 
   // ambient drift: faint ink specks
   const N = 120, pos = new Float32Array(N * 3);
@@ -275,10 +276,50 @@ if (renderer) {
     new THREE.PointsMaterial({ color: C.muted, size: 0.04, transparent: true, opacity: 0.35 }));
   scene.add(specks);
 
+  // ---- PR flow simulation ----
+  // Human-reviewed PRs share one lane and queue behind each other; each waits SERVE seconds at the throat.
+  // Auto PRs (routine, handled by Gitar) take the bypass channel and are never queued.
+  const V = 1.7, VB = 2.4, GAP = 0.17, SERVE = 1.4, CRIT = 0.2;
+  let P = [], acc = 0;
+  function step(dt) {
+    acc = Math.min(acc + live.inflow * dt, 1.5);
+    while (acc >= 1) {
+      acc -= 1;
+      const crit = rand() < CRIT, auto = !crit && rand() < live.auto, off = rand() * 2 - 1;
+      if (P.length >= MAX) continue;
+      if (!auto) { let lead = null; for (let i = P.length - 1; i >= 0; i--) if (!P[i].auto) { lead = P[i]; break; }
+        if (lead && lead.x < X0 + GAP) continue; }   // agents are backed up: this PR waits off-screen
+      P.push({ x: X0, off, crit, auto, hold: -1, passed: false });
+    }
+    let ahead = null;
+    for (const p of P) {
+      if (p.auto) { p.x += VB * dt; continue; }
+      let nx = p.x + V * dt;
+      if (!p.passed && nx >= 0) nx = 0;
+      if (ahead) nx = Math.min(nx, ahead.x - GAP);
+      p.x = Math.max(p.x, nx);
+      if (!p.passed && p.x >= -1e-3) {
+        if (p.hold < 0) p.hold = SERVE * (p.crit ? 1 - 0.6 * live.assist : 1);
+        p.hold -= dt; if (p.hold <= 0) p.passed = true;
+      }
+      ahead = p;
+    }
+    P = P.filter(p => p.x < X1 + 0.2);
+  }
+  const warm = sec => { for (let i = 0; i < sec / 0.05; i++) step(0.05); };
+  warm(12);
+
   // HTML labels (text never goes in WebGL)
   const labelsEl = document.getElementById('labels');
-  NODES.forEach(n => { n.el = document.createElement('div'); n.el.className = 'node-label'; n.el.textContent = n.label; labelsEl.appendChild(n.el); });
-  const bubEl = document.createElement('div'); bubEl.className = 'bubble'; bubEl.textContent = '"Fix the missing auth header"'; labelsEl.appendChild(bubEl);
+  const LABELS = [
+    { x: -2.4, y: -1.25, text: 'Coding agents' },
+    { x: 0,    y: -1.25, text: 'Human review' },
+    { x: 2.3,  y: -1.25, text: 'Shipped' },
+    { x: 0,    y: 2.05,  text: 'Gitar approves and merges', purple: true, vis: () => live.auto },
+    { x: 0,    y: -1.75, text: '+ Gitar reviews and fixes', purple: true, vis: () => live.assist }
+  ];
+  LABELS.forEach(l => { l.el = document.createElement('div'); l.el.className = 'node-label' + (l.purple ? ' purple' : ''); l.el.textContent = l.text; if (l.vis) l.el.style.opacity = 0; labelsEl.appendChild(l.el); });
+  const shippedEl = LABELS[2].el;
 
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -286,12 +327,10 @@ if (renderer) {
   }
   addEventListener('resize', resize); resize();
 
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), dummy = new THREE.Object3D(), tmp = new THREE.Color();
   const ease = (a, b, t) => a + (b - a) * t;
-  const lerpCol = (out, a, b, t) => out.copy(a).lerp(b, THREE.MathUtils.clamp(t, 0, 1));
-  const tmp = new THREE.Color();
   const clock = new THREE.Clock();
-  let running = true, first = true;
+  let running = true, first = true, warmedFor = null;
   document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) loop(); });
 
   function frame() {
@@ -299,56 +338,48 @@ if (renderer) {
     const target = BEATS[active] || BEATS.intro;
     const k = reduceMotion ? 1 : 1 - Math.pow(0.001, dt);
     for (const key in target) live[key] = ease(live[key], target[key], k);
+    if (reduceMotion) { if (warmedFor !== active) { warm(15); warmedFor = active; } } else step(dt);
 
     const wide = innerWidth > 760;
+    const aspect = innerWidth / innerHeight;
+    world.scale.setScalar(wide ? 1 : THREE.MathUtils.clamp(5.1 * aspect / 4.2, 0.4, 1));
     world.position.x = wide ? 2.6 : 0;
     world.position.y = wide ? 0 : 2.2;
     world.rotation.y = reduceMotion ? 0 : Math.sin(t * 0.3) * 0.06 * live.drift;
     camera.position.set(live.camX, 0, live.camZ + (wide ? 0 : 3));
     camera.lookAt(live.camX, 0, 0);
+    world.updateMatrixWorld(true);
 
-    // node colours: failing node goes orange then green; downstream nodes follow the fix
-    NODES.forEach((n, i) => {
-      if (n.key) {
-        lerpCol(tmp, colPaper, colBad, live.fail);
-        lerpCol(tmp, tmp, colGood, live.fix);
-      } else if (i > 2) {
-        lerpCol(tmp, colPaper, colInk, 0); lerpCol(tmp, tmp, colGood, live.fix);
-      } else if (i < 2) { tmp.copy(colInk); } else { tmp.copy(colPaper); }
-      n.core.material.color.copy(tmp);
-      n.el.classList.toggle('bad', !!n.key && live.fail > .5 && live.fix < .5);
-      n.el.classList.toggle('ok', live.fix > .8 && i >= 2);
+    // PRs
+    P.forEach((p, i) => {
+      const y = p.auto ? bypassY(p.x, p.off) : laneY(p.x, p.off);
+      if (p.auto) tmp.copy(colInk).lerp(colPurple, smooth(p.x, -3.4, -2.9)).lerp(colGood, smooth(p.x, 2.6, 3.3));
+      else tmp.copy(colInk).lerp(colGood, smooth(p.x, 1.2, 2.0));
+      dots.setColorAt(i, tmp);
+      dummy.position.set(p.x, y, 0.03); dummy.scale.setScalar(p.crit ? 1.45 : 1); dummy.updateMatrix();
+      dots.setMatrixAt(i, dummy.matrix);
+      dummy.scale.setScalar(p.crit && p.x < 2 ? 1 : 0); dummy.updateMatrix();
+      rings.setMatrixAt(i, dummy.matrix);
     });
+    dots.count = rings.count = P.length;
+    dots.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
+    dots.instanceColor.needsUpdate = true;
+    rings.material.opacity = live.assist;
+    chanMat.opacity = Math.min(1, live.auto * 3);
 
-    // comment bubble
-    bubMat.opacity = live.comment * (1 - live.fix);
-    bubEl.classList.toggle('show', live.comment > .6 && live.fix < .3);
+    // reviewers lighten as routine PRs are offloaded
+    tmp.copy(colInk).lerp(colPaper, live.auto * 0.7);
+    REVIEWERS.forEach(c => c.material.color.copy(tmp));
 
-    // commit travels: from above Tests, drops onto it as fix goes 0→1
-    const f = THREE.MathUtils.smoothstep(live.fix, 0, 0.9);
-    const cy = ease(tests.y + 3.2, tests.y, f);
-    commit.position.set(tests.x, cy, 0.02);
-    commit.material.opacity = f > 0.01 && f < 0.97 ? 1 : 0;
-    trail.geometry.setFromPoints([new THREE.Vector3(tests.x, tests.y + 3.2, 0), new THREE.Vector3(tests.x, cy, 0)]);
-    trail.material.opacity = commit.material.opacity * 0.6;
-
-    // merge dot
-    const m = live.merge;
-    mdot.scale.setScalar(Math.max(m, 0.001));
-    mdot.material.opacity = m;
-    const beat = reduceMotion ? 0 : (Math.sin(t * 2.2) * 0.5 + 0.5);
-    halo.scale.setScalar(1 + m * (0.15 + 0.25 * beat));
-    halo.material.opacity = m * (0.9 - 0.5 * beat);
-
-    // label placement
-    NODES.forEach(n => {
-      v.set(n.x, n.y - 0.7, 0).applyMatrix4(world.matrixWorld).project(camera);
-      n.el.style.left = ((v.x * .5 + .5) * innerWidth) + 'px';
-      n.el.style.top = ((-v.y * .5 + .5) * innerHeight) + 'px';
+    // labels
+    const starved = live.inflow > 2 && live.assist < 0.5;
+    shippedEl.textContent = starved ? 'Less shipped than expected' : 'Shipped';
+    LABELS.forEach(l => {
+      if (l.vis) l.el.style.opacity = l.vis();
+      v.set(l.x, l.y, 0).applyMatrix4(world.matrixWorld).project(camera);
+      l.el.style.left = ((v.x * .5 + .5) * innerWidth) + 'px';
+      l.el.style.top = ((-v.y * .5 + .5) * innerHeight) + 'px';
     });
-    v.set(bubble.position.x, bubble.position.y - 0.75, 0).applyMatrix4(world.matrixWorld).project(camera);
-    bubEl.style.left = ((v.x * .5 + .5) * innerWidth) + 'px';
-    bubEl.style.top = ((-v.y * .5 + .5) * innerHeight) + 'px';
 
     renderer.render(scene, camera);
     if (first) { first = false; document.documentElement.dataset.scene = 'ready'; }
