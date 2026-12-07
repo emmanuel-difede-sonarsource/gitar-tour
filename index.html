@@ -259,7 +259,8 @@ if (renderer) {
       if (P.length >= MAX) continue;
       if (!auto) { let lead = null; for (let i = P.length - 1; i >= 0; i--) if (!P[i].auto) { lead = P[i]; break; }
         if (lead && lead.x < X0 + GAP) continue; }   // agents are backed up: this PR waits off-screen
-      P.push({ x: X0, off, crit, auto, hold: -1, passed: false });
+      const size = crit ? 1.7 + rand() * 1.1 : 0.45 + rand() * rand() * 1.6;   // routine skews small, critical skews large
+      P.push({ x: X0, off, crit, auto, size, hold: -1, passed: false });
     }
     let ahead = null;
     for (const p of P) {
@@ -342,9 +343,9 @@ if (renderer) {
       if (p.auto) tmp.copy(colInk).lerp(colPurple, smooth(p.x, -3.4, -2.9)).lerp(colGood, smooth(p.x, 2.6, 3.3));
       else tmp.copy(colInk).lerp(colGood, smooth(p.x, 1.2, 2.0));
       dots.setColorAt(i, tmp);
-      dummy.position.set(p.x, y, 0.03); dummy.scale.set((p.crit ? 1.45 : 1) * sqx, p.crit ? 1.45 : 1, 1); dummy.updateMatrix();
+      dummy.position.set(p.x, y, 0.03); dummy.scale.set(p.size * sqx, p.size, 1); dummy.updateMatrix();
       dots.setMatrixAt(i, dummy.matrix);
-      { const rs = p.crit && p.x < 2 ? 1 : 0; dummy.scale.set(rs * sqx, rs, 1); } dummy.updateMatrix();
+      { const rs = p.crit && p.x < 2 ? p.size * 0.69 : 0; dummy.scale.set(rs * sqx, rs, 1); } dummy.updateMatrix();
       rings.setMatrixAt(i, dummy.matrix);
     });
     dots.count = rings.count = P.length;
