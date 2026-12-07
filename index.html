@@ -253,12 +253,14 @@ if (renderer) {
   { const pts = []; for (let x = -3.2; x <= 3.21; x += 0.1) pts.push(new THREE.Vector3(x, bypassY(x, 0), -0.02));
     world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), chanMat)); }
 
-  // human reviewers around the throat: filled = fully busy, paper = offloaded
-  const REVIEWERS = [[-0.55, 0.65], [0.55, 0.65], [-0.55, -0.65], [0.55, -0.65]].map(([x, y]) => {
-    const g = new THREE.Group(); g.position.set(x, y, 0);
-    const core = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), new THREE.MeshBasicMaterial({ color: C.ink }));
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.225, 32), new THREE.MeshBasicMaterial({ color: C.ink }));
-    core.position.z = 0.01; ring.position.z = 0.02; g.add(core, ring); world.add(g); return core;
+  // human reviewers around the throat, drawn as people (head + shoulders): ink = fully busy, paper = offloaded
+  const personMat = new THREE.MeshBasicMaterial({ color: C.ink });
+  const headGeo = new THREE.CircleGeometry(0.09, 24), shouldersGeo = new THREE.CircleGeometry(0.2, 32, 0, Math.PI);
+  [[-0.55, 0.65], [0.55, 0.65], [-0.55, -0.65], [0.55, -0.65]].forEach(([x, y]) => {
+    const g = new THREE.Group(); g.position.set(x, y, 0.01);
+    const head = new THREE.Mesh(headGeo, personMat), shoulders = new THREE.Mesh(shouldersGeo, personMat);
+    head.position.y = 0.12; shoulders.position.y = -0.17;
+    g.add(head, shoulders); world.add(g);
   });
 
   // PRs: one instanced dot each; critical PRs are larger and get a purple ring when Gitar assists
@@ -369,7 +371,7 @@ if (renderer) {
 
     // reviewers lighten as routine PRs are offloaded
     tmp.copy(colInk).lerp(colPaper, live.auto * 0.7);
-    REVIEWERS.forEach(c => c.material.color.copy(tmp));
+    personMat.color.copy(tmp);
 
     // labels
     const starved = live.inflow > 2 && live.assist < 0.5;
