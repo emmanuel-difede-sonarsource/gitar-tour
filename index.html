@@ -206,7 +206,11 @@ if (renderer) {
   const smooth = THREE.MathUtils.smoothstep;
   const halfW = x => 0.3 + 0.55 * smooth(Math.abs(x), 0.4, 2.0);          // pipe half-width: wide, narrow throat, wide
   const laneY = (x, o) => o * (halfW(x) - 0.1);
-  const bypassY = (x, o) => { const l = laneY(x, o); return l + (1.5 - l) * smooth(x, -3.2, -2.4) * (1 - smooth(x, 2.4, 3.2)); };
+  // Gitar bypass: a tube of half-width TUBE_HW whose centre rises from just inside the main pipe's top wall to y 1.5
+  const TUBE_HW = 0.16, TUBE_WALL = 0.03;
+  const rise = (x, a, b) => smooth(x, -b, -a) * (1 - smooth(x, a, b));
+  const tubeC = x => { const c0 = halfW(x) - TUBE_HW; return c0 + (1.5 - c0) * rise(x, 2.4, 3.2); };
+  const bypassY = (x, o) => { const l = laneY(x, o); return l + (tubeC(x) - l) * rise(x, 2.8, 3.45); };
   const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple), colPaper = new THREE.Color(C.bg);
   const colRisk = [C.low, C.mid, C.crit].map(c => new THREE.Color(c));   // risk 0 low, 1 medium, 2 critical
 
@@ -217,10 +221,22 @@ if (renderer) {
     world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wallMat));
   });
 
-  // Gitar bypass channel (appears with `auto`)
-  const chanMat = new THREE.LineBasicMaterial({ color: C.purple, transparent: true, opacity: 0 });
-  { const pts = []; for (let x = -3.2; x <= 3.21; x += 0.1) pts.push(new THREE.Vector3(x, bypassY(x, 0), -0.02));
-    world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), chanMat)); }
+  // Gitar bypass tube (appears with `auto`): a purple-tinted bore between two solid purple walls. Only the part
+  // outside the main pipe is drawn; its opaque bore covers the main wall at the mouth, so it branches off like a tee.
+  const chanFillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(new THREE.Color(C.purple), 0.1), transparent: true, opacity: 0 });
+  const chanWallMat = new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 });
+  const band = (lo, hi, keep, z, mat) => {   // a strip between lo(x) and hi(x) over the samples where keep(x)
+    const v = [];
+    for (let x = X0; x < X1 - 1e-6; x += 0.02) {
+      const x2 = x + 0.02; if (!keep(x) || !keep(x2)) continue;
+      v.push(x, lo(x), z, x2, lo(x2), z, x2, hi(x2), z,  x, lo(x), z, x2, hi(x2), z, x, hi(x), z);
+    }
+    world.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), mat));
+  };
+  const tubeTop = x => tubeC(x) + TUBE_HW, tubeBot = x => tubeC(x) - TUBE_HW, ht = TUBE_WALL / 2;
+  band(x => Math.max(tubeBot(x), halfW(x) - ht), tubeTop, x => tubeTop(x) > halfW(x), -0.015, chanFillMat);
+  band(x => tubeTop(x) - ht, x => tubeTop(x) + ht, x => Math.abs(x) < 3.2, -0.01, chanWallMat);
+  band(x => tubeBot(x) - ht, x => tubeBot(x) + ht, x => tubeBot(x) > halfW(x) - ht, -0.01, chanWallMat);
 
   // human reviewers around the throat, drawn as people (head + shoulders): ink = fully busy, paper = offloaded
   const personMat = new THREE.MeshBasicMaterial({ color: C.ink });
@@ -369,7 +385,7 @@ if (renderer) {
     dots.instanceMatrix.needsUpdate = borders.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
     dots.instanceColor.needsUpdate = borders.instanceColor.needsUpdate = true;
     rings.material.opacity = live.assist;
-    chanMat.opacity = Math.min(1, live.auto * 3);
+    chanFillMat.opacity = chanWallMat.opacity = Math.min(1, live.auto * 3);
 
     // reviewers lighten as routine PRs are offloaded
     tmp.copy(colInk).lerp(colPaper, live.auto * 0.7);
