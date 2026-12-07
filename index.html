@@ -19,6 +19,7 @@
   .node-label{position:absolute;transform:translate(-50%,0);font:var(--text-kicker);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
   .node-label.purple{color:var(--purple)}
   .node-logo{position:absolute;width:auto;transform:translate(-50%,-50%)}
+  .node-clock{position:absolute;width:38px;height:24px;transform:translate(0,-50%);opacity:0}
 
   nav.top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:var(--space-6) var(--space-12)}
   nav.top img{height:30px;display:block}
@@ -176,7 +177,7 @@ document.addEventListener('fullscreenchange', () => document.body.classList.togg
 
 // ---- beats: every beat defines every key ----
 // inflow: PRs/s opened by coding agents. auto: share of routine PRs Gitar approves and merges.
-// assist: how much Gitar speeds up human review of critical PRs.
+// assist: how much Gitar speeds up human review (it reviews and fixes every PR before a human sees it).
 const BEATS = {
   today:       { inflow: 2.8, auto: 0,   assist: 0, camX: 0, camZ: 11,   drift: 0.4 },
   gitarReview: { inflow: 2.8, auto: 0,   assist: 1, camX: 0, camZ: 11,   drift: 0.4 },
@@ -294,7 +295,7 @@ if (renderer) {
       if (ahead) nx = Math.min(nx, ahead.x - GAP);
       p.x = Math.max(p.x, nx);
       if (!p.passed && p.x >= -1e-3) {
-        if (p.hold < 0) p.hold = SERVE * (p.size / AVG_SIZE) * (p.crit ? 1 - 0.6 * live.assist : 1);
+        if (p.hold < 0) { p.assisted = live.assist; p.hold = p.hold0 = SERVE * (p.size / AVG_SIZE) * (1 - 0.6 * p.assisted); }
         p.hold -= dt; if (p.hold <= 0) p.passed = true;
       }
       ahead = p;
@@ -321,6 +322,19 @@ if (renderer) {
     if (l.vis) l.el.style.opacity = 0; labelsEl.appendChild(l.el);
   });
   const shippedEl = LABELS[2].el;
+
+  // review clock beside the PR under review: the face fills and the hand sweeps once over its review time,
+  // so a Gitar-assisted review (purple) visibly runs round faster than a plain one (ink)
+  const clockEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  // with Gitar (an assisted review) the face opens on the left and speed trails stream behind it
+  clockEl.setAttribute('viewBox', '0 0 32 20'); clockEl.classList.add('node-clock');
+  clockEl.innerHTML = '<circle cx="22" cy="10" r="4" fill="none" stroke="currentColor" stroke-width="8" stroke-opacity=".22" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 22 10)"/>'
+    + '<circle cx="22" cy="10" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/>'
+    + '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15.72 4.73A8.2 8.2 0 1 1 15.72 15.27"/>'
+    + '<path d="M2 6.6h7.5M3.5 10h8M5 13.4h7.5"/></g>'
+    + '<line x1="22" y1="10" x2="22" y2="4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
+  labelsEl.appendChild(clockEl);
+  const [clockFill, clockRim, clockRush, clockHand] = clockEl.children;
 
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -368,6 +382,7 @@ if (renderer) {
     world.updateMatrixWorld(true);
 
     // PRs
+    let rev = null;
     P.forEach((p, i) => {
       const y = ease(laneY(p.x, p.off), bypassY(p.x, p.off), smooth(p.b, 0, 1));
       // border turns Gitar purple: every PR once Gitar reviews (`assist`), bypass PRs as they enter the tube
@@ -378,6 +393,7 @@ if (renderer) {
       const reviewing = !p.auto && !p.passed && p.x >= -1e-3;
       p.amp = reduceMotion ? 0 : ease(p.amp || 0, reviewing ? 1 : 0, k);
       const s = p.size * (1 + 0.35 * p.amp * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 1.1)));
+      if (reviewing && p.hold0) rev = { p, y, s };
       // each PR gets its own depth layer (fill just above its border) so overlapping dots stack cleanly
       const z = 0.03 + (MAX - i) * 0.001;
       dummy.position.set(p.x, y, z); dummy.scale.set(s * sqx, s, 1); dummy.updateMatrix();
@@ -393,6 +409,21 @@ if (renderer) {
     // reviewers lighten as routine PRs are offloaded
     tmp.copy(colInk).lerp(colPaper, live.auto * 0.7);
     personMat.color.copy(tmp);
+
+    // review clock
+    clockEl.style.opacity = rev ? 1 : 0;
+    if (rev) {
+      const f = THREE.MathUtils.clamp(1 - rev.p.hold / rev.p.hold0, 0, 1);
+      clockFill.setAttribute('stroke-dasharray', `${f * 100} 100`);
+      clockHand.setAttribute('transform', `rotate(${f * 360} 22 10)`);
+      clockEl.style.color = `color-mix(in srgb, var(--purple) ${Math.round(rev.p.assisted * 100)}%, var(--ink))`;
+      clockRim.style.opacity = 1 - rev.p.assisted; clockRush.style.opacity = rev.p.assisted;
+      v.set(rev.p.x, rev.y + 0.075 * rev.s, 0).applyMatrix4(world.matrixWorld).project(camera); const edge = v.y;
+      v.set(rev.p.x, rev.y, 0).applyMatrix4(world.matrixWorld).project(camera);
+      const r = (edge - v.y) * innerHeight / 2;   // the dot's border radius in px
+      clockEl.style.left = ((v.x * .5 + .5) * innerWidth + r + 6) + 'px';
+      clockEl.style.top = ((-v.y * .5 + .5) * innerHeight) + 'px';
+    }
 
     // labels
     const starved = live.inflow > 2 && live.assist < 0.5;
