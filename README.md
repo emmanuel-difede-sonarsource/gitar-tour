@@ -38,3 +38,7 @@ CLAUDE.md        notes for working on the code with Claude Code
 ## Before sharing
 
 The CTA link (`https://gitar.ai`), the manager and developer benefit lines and the auth-header code example are placeholder copy. Confirm them before presenting the deck as final.
+
+## License
+
+Copyright (C) SonarSource Sàrl. All rights reserved. See [LICENSE](LICENSE).
