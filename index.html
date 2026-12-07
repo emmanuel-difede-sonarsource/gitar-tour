@@ -68,11 +68,12 @@
   .legend .grp{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);align-items:center}
   .legend .grp.gitar{opacity:0;transition:opacity .5s;color:var(--purple)}
   body[data-view="gitar"] .legend .grp.gitar{opacity:1}
-  .legend i{--c:var(--ink);display:inline-block;box-sizing:border-box;vertical-align:middle;margin-right:8px;border-radius:50%;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 50%,var(--bg))}
-  .legend i.sm{width:9px;height:9px;border-width:2px} .legend i.lg{width:13px;height:13px}
+  .legend i{--f:color-mix(in srgb,var(--ink) 50%,var(--bg));--c:var(--ink);display:inline-block;box-sizing:border-box;vertical-align:middle;margin-right:8px;border-radius:50%;border:2px solid var(--c);background:var(--f);width:11px;height:11px}
+  .legend i.sm{width:8px;height:8px} .legend i.lg{width:15px;height:15px;margin-left:4px}
+  .legend .risk{display:inline-flex;vertical-align:middle;margin-right:8px;height:9px;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
+  .legend .risk b{width:18px;background:var(--success)} .legend .risk b+b{background:var(--warning)} .legend .risk b+b+b{background:var(--error)}
   .legend i.ring{width:16px;height:16px;background:none;border:1.5px solid var(--purple)}
-  .legend i.ship{--c:var(--green);width:9px;height:9px;border-width:2px}
-  .legend i.auto{--c:var(--purple);width:9px;height:9px;border-width:2px}
+  .legend i.auto{--c:var(--purple);--f:var(--success)}
   .legend svg{width:14px;height:14px;vertical-align:middle;margin-right:8px;fill:var(--ink)}
   #fallback{display:none;position:fixed;inset:0;z-index:0;background:var(--bg)}
 
@@ -126,14 +127,13 @@
 
 <div class="legend" aria-label="Legend">
   <div class="grp">
-    <span><i class="sm"></i>One pull request</span>
-    <span><i class="lg"></i>Larger dot: critical PR</span>
+    <span><i class="sm"></i><i class="lg"></i>PR size</span>
+    <span><span class="risk"><b></b><b></b><b></b></span>Risk: low · medium · critical</span>
     <span><svg viewBox="0 0 16 16"><circle cx="8" cy="4.5" r="2.6"/><path d="M2 14a6 6 0 0 1 12 0z"/></svg>Human reviewer</span>
-    <span><i class="ship"></i>Shipped</span>
   </div>
   <div class="grp gitar">
     <span><i class="ring"></i>Gitar reviews and fixes a critical PR</span>
-    <span><i class="auto"></i>Gitar approves and merges a routine PR</span>
+    <span><i class="auto"></i>Gitar approves and merges a low or medium risk PR</span>
   </div>
 </div>
 
@@ -144,7 +144,8 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 const C = {
   bg: css('--bg') || '#faf6f0', ink: css('--ink') || '#2c0f31', purple: css('--purple') || '#6d2a78',
   green: css('--green') || '#25e37c', attention: css('--attention') || '#ea580c', muted: css('--muted') || '#6b5a6e',
-  surface: css('--surface') || '#fffdf9'
+  surface: css('--surface') || '#fffdf9',
+  low: css('--success') || '#25e37c', mid: css('--warning') || '#f59e0b', crit: css('--error') || '#ef4444'
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -206,7 +207,8 @@ if (renderer) {
   const halfW = x => 0.3 + 0.55 * smooth(Math.abs(x), 0.4, 2.0);          // pipe half-width: wide, narrow throat, wide
   const laneY = (x, o) => o * (halfW(x) - 0.1);
   const bypassY = (x, o) => { const l = laneY(x, o); return l + (1.5 - l) * smooth(x, -3.2, -2.4) * (1 - smooth(x, 2.4, 3.2)); };
-  const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple), colGood = new THREE.Color(C.green), colPaper = new THREE.Color(C.bg);
+  const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple), colPaper = new THREE.Color(C.bg);
+  const colRisk = [C.low, C.mid, C.crit].map(c => new THREE.Color(c));   // risk 0 low, 1 medium, 2 critical
 
   // pipe walls
   const wallMat = new THREE.LineBasicMaterial({ color: C.ink });
@@ -231,9 +233,9 @@ if (renderer) {
     g.add(head, shoulders); world.add(g); persons.push(g);
   });
 
-  // PRs: one instanced dot each; critical PRs are larger and get a purple ring when Gitar assists
+  // PRs: one instanced dot each; size = lines of code, fill = risk; critical PRs get a purple ring when Gitar assists
   const MAX = 160;
-  // each PR is a light fill inside a bold border in its state colour (ink, purple, green)
+  // each PR is a risk-coloured fill inside a bold border: ink, or purple once Gitar takes it
   const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.044, 24), new THREE.MeshBasicMaterial(), MAX);
   const borders = new THREE.InstancedMesh(new THREE.RingGeometry(0.042, 0.075, 32), new THREE.MeshBasicMaterial(), MAX);
   const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.13, 0.15, 24), new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 }), MAX);
@@ -249,20 +251,22 @@ if (renderer) {
   scene.add(specks);
 
   // ---- PR flow simulation ----
-  // Human-reviewed PRs share one lane and queue behind each other; each waits SERVE seconds at the throat.
-  // Auto PRs (routine, handled by Gitar) take the bypass channel and are never queued.
-  const V = 1.7, VB = 2.4, GAP = 0.17, SERVE = 1.4, CRIT = 0.2;
+  // Human-reviewed PRs share one lane and queue behind each other; review time at the throat scales with PR size
+  // (lines of code): an average-size PR takes SERVE seconds. Auto PRs (low and medium risk, handled by Gitar)
+  // take the bypass channel and are never queued.
+  const V = 1.7, VB = 2.4, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3;
   let P = [], acc = 0;
   function step(dt) {
     acc = Math.min(acc + live.inflow * dt, 1.5);
     while (acc >= 1) {
       acc -= 1;
-      const crit = rand() < CRIT, auto = !crit && rand() < live.auto, off = rand() * 2 - 1;
+      const r = rand(), risk = r < CRIT ? 2 : r < CRIT + MID ? 1 : 0, crit = risk === 2;
+      const auto = !crit && rand() < live.auto, off = rand() * 2 - 1;
       if (P.length >= MAX) continue;
       if (!auto) { let lead = null; for (let i = P.length - 1; i >= 0; i--) if (!P[i].auto) { lead = P[i]; break; }
         if (lead && lead.x < X0 + GAP) continue; }   // agents are backed up: this PR waits off-screen
-      const size = crit ? 1.7 + rand() * 1.1 : 0.45 + rand() * rand() * 1.6;   // routine skews small, critical skews large
-      P.push({ x: X0, off, crit, auto, size, hold: -1, passed: false });
+      const size = 0.45 + rand() * rand() * 1.6;   // lines of code: most PRs small, a few large (mean AVG_SIZE)
+      P.push({ x: X0, off, risk, crit, auto, size, hold: -1, passed: false });
     }
     let ahead = null;
     for (const p of P) {
@@ -272,7 +276,7 @@ if (renderer) {
       if (ahead) nx = Math.min(nx, ahead.x - GAP);
       p.x = Math.max(p.x, nx);
       if (!p.passed && p.x >= -1e-3) {
-        if (p.hold < 0) p.hold = SERVE * (p.crit ? 1 - 0.6 * live.assist : 1);
+        if (p.hold < 0) p.hold = SERVE * (p.size / AVG_SIZE) * (p.crit ? 1 - 0.6 * live.assist : 1);
         p.hold -= dt; if (p.hold <= 0) p.passed = true;
       }
       ahead = p;
@@ -342,10 +346,9 @@ if (renderer) {
     // PRs
     P.forEach((p, i) => {
       const y = p.auto ? bypassY(p.x, p.off) : laneY(p.x, p.off);
-      if (p.auto) tmp.copy(colInk).lerp(colPurple, smooth(p.x, -3.4, -2.9)).lerp(colGood, smooth(p.x, 2.6, 3.3));
-      else tmp.copy(colInk).lerp(colGood, smooth(p.x, 1.2, 2.0));
+      tmp.copy(colInk); if (p.auto) tmp.lerp(colPurple, smooth(p.x, -3.4, -2.9));
       borders.setColorAt(i, tmp);
-      dots.setColorAt(i, tmp.lerp(colPaper, 0.5));
+      dots.setColorAt(i, colRisk[p.risk]);
       // a PR under review swells and settles slowly so it stands out at the throat
       const reviewing = !p.auto && !p.passed && p.x >= -1e-3;
       p.amp = reduceMotion ? 0 : ease(p.amp || 0, reviewing ? 1 : 0, k);
