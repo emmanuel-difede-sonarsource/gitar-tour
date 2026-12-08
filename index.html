@@ -368,9 +368,10 @@ document.addEventListener('webkitfullscreenchange', onFsChange);
 // ---- beats: every beat defines every key ----
 // inflow: PRs/s opened by coding agents. auto: share of low-risk PRs Gitar approves and merges.
 // assist: how much Gitar speeds up human review (it reviews and fixes every PR before a human sees it).
+// neck: 1 = human review is a narrow throat that holds each PR; 0 = a straight pipe where every PR flows at bypass speed.
 const BEATS = {
-  today:       { inflow: 2.8, auto: 0,   assist: 0, camX: 0, camZ: 11,   drift: 0.4 },
-  gitar:       { inflow: 2.8, auto: 0.9, assist: 1, camX: 0, camZ: 11.5, drift: 0.7 }
+  today:       { inflow: 2.8, auto: 0,   assist: 0, neck: 1, camX: 0, camZ: 11,   drift: 0.4 },
+  gitar:       { inflow: 2.8, auto: 0.9, assist: 1, neck: 0, camX: 0, camZ: 11.5, drift: 0.7 }
 };
 const live = structuredClone(BEATS.today);
 
@@ -395,16 +396,21 @@ if (renderer) {
 
   const X0 = -3.6, X1 = 3.6;
   const smooth = THREE.MathUtils.smoothstep;
-  const halfW = x => 0.3 + 0.55 * smooth(Math.abs(x), 0.4, 2.0);          // pipe half-width: wide, narrow throat, wide
+  // pipe half-width: wide, narrow throat, wide; a straight pipe when there is no neck
+  const halfW = x => 0.85 - 0.55 * live.neck * (1 - smooth(Math.abs(x), 0.4, 2.0));
   const laneY = (x, o) => o * (halfW(x) - 0.1);
-  // Gitar bypass: a tube of half-width TUBE_HW whose centre rises from just inside the main pipe's top wall to y 1.5
+  // Gitar bypass: a tube of half-width TUBE_HW whose centre rises from just inside the main pipe's top wall to
+  // tubePeak(), high enough to clear the reviewers above the throat
   const TUBE_HW = 0.16, TUBE_WALL = 0.03;
   const rise = (x, a, b) => smooth(x, -b, -a) * (1 - smooth(x, a, b));
-  const tubeC = x => { const c0 = halfW(x) - TUBE_HW; return c0 + (1.5 - c0) * rise(x, 2.4, 3.2); };
+  const reviewerY = () => halfW(0.55) + 0.34;   // reviewers sit just outside the pipe wall at the throat
+  const tubePeak = () => Math.max(1.5, reviewerY() + 0.45);
+  const tubeC = x => { const c0 = halfW(x) - TUBE_HW; return c0 + (tubePeak() - c0) * rise(x, 2.4, 3.2); };
   const bypassY = (x, o) => { const l = laneY(x, o); return l + (tubeC(x) - l) * rise(x, 2.8, 3.45); };
   const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple);
   const colRisk = [C.low, C.mid, C.crit].map(c => new THREE.Color(c));   // risk 0 low, 1 medium, 2 critical
 
+  const pipe = new THREE.Group(); world.add(pipe);   // pipe and bypass meshes, rebuilt by buildPipe on a beat change
   const band = (lo, hi, keep, z, mat, a = X0, b = X1) => {   // a strip between lo(x) and hi(x) over [a, b] where keep(x)
     const v = [];
     for (let x = a; x < b - 1e-6; x += 0.02) {
@@ -412,7 +418,7 @@ if (renderer) {
       v.push(x, lo(x), z, x2, lo(x2), z, x2, hi(x2), z,  x, lo(x), z, x2, hi(x2), z, x, hi(x), z);
     }
     mat.side = THREE.DoubleSide;   // lo may sit above hi (lower walls), which flips the winding
-    world.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), mat));
+    pipe.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), mat));
   };
   const all = () => true;
 
@@ -422,6 +428,10 @@ if (renderer) {
   const boreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(colInk, 0.05) });
   const contourMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(colInk, 0.3) });
   const wallMat = new THREE.MeshBasicMaterial({ color: C.ink });
+  const chanFillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(new THREE.Color(C.purple), 0.1), transparent: true, opacity: 0 });
+  const chanWallMat = new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 });
+  function buildPipe() {
+  pipe.children.forEach(m => m.geometry.dispose()); pipe.clear();
   band(x => -halfW(x), x => halfW(x), all, -0.04, boreMat);
   [1, -1].forEach(s => {
     const at = d => x => s * (halfW(x) - d);
@@ -432,19 +442,18 @@ if (renderer) {
 
   // Gitar bypass tube (appears with `auto`): a purple-tinted bore between two solid purple walls. Only the part
   // outside the main pipe is drawn; its opaque bore covers the main wall at the mouth, so it branches off like a tee.
-  const chanFillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(new THREE.Color(C.purple), 0.1), transparent: true, opacity: 0 });
-  const chanWallMat = new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 });
   const tubeTop = x => tubeC(x) + TUBE_HW, tubeBot = x => tubeC(x) - TUBE_HW, ht = TUBE_WALL / 2;
   band(x => Math.max(tubeBot(x), halfW(x) - pw), tubeTop, x => tubeTop(x) > halfW(x), -0.015, chanFillMat);
   band(x => tubeTop(x) - ht, x => tubeTop(x) + ht, x => Math.abs(x) < 3.2, -0.01, chanWallMat);
   band(x => tubeBot(x) - ht, x => tubeBot(x) + ht, x => tubeBot(x) > halfW(x) - ht, -0.01, chanWallMat);
+  }
 
   // human reviewers around the throat, drawn as people (head + shoulders) in solid ink
   const personMat = new THREE.MeshBasicMaterial({ color: C.ink });
   const headGeo = new THREE.CircleGeometry(0.09, 24), shouldersGeo = new THREE.CircleGeometry(0.2, 32, 0, Math.PI);
   const persons = [];
-  [[-0.55, 0.65], [0.55, 0.65], [-0.55, -0.65], [0.55, -0.65]].forEach(([x, y]) => {
-    const g = new THREE.Group(); g.position.set(x, y, 0.01);
+  [[-0.55, 1], [0.55, 1], [-0.55, -1], [0.55, -1]].forEach(([x, side]) => {
+    const g = new THREE.Group(); g.position.set(x, 0, 0.01); g.userData.side = side;
     const head = new THREE.Mesh(headGeo, personMat), shoulders = new THREE.Mesh(shouldersGeo, personMat);
     head.position.y = 0.12; shoulders.position.y = -0.17;
     g.add(head, shoulders); world.add(g); persons.push(g);
@@ -490,8 +499,9 @@ if (renderer) {
     for (const p of P) {
       if (!p.auto && p.risk === 0 && !p.passed && p.u < live.auto && rand() < PEEL * dt) p.auto = true;
       if (p.auto) { p.b = Math.min(1, p.b + 0.7 * dt); p.x += VB * dt; continue; }
-      let nx = p.x + V * dt;
-      if (!p.passed && nx >= 0) nx = 0;
+      // with no neck nothing stops at review: every PR keeps bypass speed straight through
+      let nx = p.x + (live.neck ? V : VB) * dt;
+      if (!p.passed && nx >= 0) { if (live.neck) nx = 0; else p.passed = true; }
       if (ahead) nx = Math.min(nx, ahead.x - GAP);
       p.x = Math.max(p.x, nx);
       if (!p.passed && p.x >= -1e-3) {
@@ -505,16 +515,16 @@ if (renderer) {
   const warm = sec => { for (let i = 0; i < sec / 0.05; i++) step(0.05); };
   // on a mode switch, every dot goes straight to where that mode's steady flow puts it: snap `live` to the
   // beat and replay the sim from empty for long enough to fill the pipe
-  const jumpTo = b => { Object.assign(live, BEATS[b]); P = []; acc = 0; warm(15); };
+  const jumpTo = b => { Object.assign(live, BEATS[b]); buildPipe(); layout(); P = []; acc = 0; warm(15); };
 
   // HTML labels (text never goes in WebGL)
   const labelsEl = document.getElementById('labels');
   const LABELS = [
     { x: -2.4, y: -0.98, text: 'Coding agents' },
-    { x: 0,    y: -0.98, text: 'Human review' },
+    { x: 0,    y: -0.98, text: 'Human review', review: true },
     { x: 2.3,  y: -0.98, text: 'Shipped' },
-    { x: 0,    y: 1.76,  text: 'Gitar reviews, fixes, approves and merges', purple: true, cls: 'above', vis: () => live.auto },
-    { x: 0,    y: -0.98, text: '+ Gitar reviews and fixes', purple: true, cls: 'under', vis: () => live.assist },
+    { x: 0,    y: 1.76,  tube: true, text: 'Gitar reviews, fixes, approves and merges', purple: true, cls: 'above', vis: () => live.auto },
+    { x: 0,    y: -0.98, review: true, text: '+ Gitar reviews and fixes', purple: true, cls: 'under', vis: () => live.assist },
     // Gitar joins the review team: one icon, a reviewer's height, between the two top reviewers. It carries a
     // lens badge and opens the review-coverage schema when clicked.
     { x: 0, y: 0.67, halfH: 0.2, logo: true, vis: () => live.assist }
@@ -530,6 +540,19 @@ if (renderer) {
     if (l.vis) l.el.style.opacity = 0; labelsEl.appendChild(l.el);
   });
   const shippedEl = LABELS[2].el;
+  // place what hangs off the pipe's shape for the current beat: reviewers outside the throat walls, the Gitar
+  // icon between the top two, the review labels under the bottom two, the bypass label over the tube
+  function layout() {
+    const ry = reviewerY();
+    persons.forEach(g => g.position.y = g.userData.side * ry);
+    LABELS.forEach(l => {
+      if (l.review) l.y = -(ry + 0.33);
+      if (l.logo) l.y = ry + 0.02;
+      if (l.tube) l.y = tubePeak() + TUBE_HW + 0.1;
+    });
+    fitLo = -(ry + 0.33) - 0.97; fitHi = tubePeak() + TUBE_HW + 0.59;   // vertical extent incl. labels
+  }
+  let fitLo = -1.95, fitHi = 2.25;
 
   // review clock beside the PR under review: the face fills and the hand sweeps once over its review time,
   // so a Gitar-assisted review (purple) visibly runs round faster than a plain one (ink)
@@ -568,19 +591,19 @@ if (renderer) {
     const wide = innerWidth > 760;
     const aspect = innerWidth / innerHeight;
     if (wide) {
-      // fill the space under the copy: fit the pipe (x ±3.8, y -1.95..2.25 incl. labels) into it
+      // fill the space under the copy: fit the pipe (x ±3.8, y fitLo..fitHi incl. labels) into it
       const cp = document.querySelector('.chapter.active .copy');
       const ppu = innerHeight / (2 * live.camZ * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
       const top = (cp ? cp.offsetTop + cp.offsetHeight : 0) + 24, bottom = innerHeight - 76;
       // height sets the scale; width is filled by stretching x, and children counter-scale so dots and people stay round
-      const sy = Math.min((bottom - top) / (4.2 * ppu), 2.2);
+      const sy = Math.min((bottom - top) / ((fitHi - fitLo) * ppu), 2.2);
       const sx = Math.max(sy, (innerWidth - 96) / (7.9 * ppu));
-      const py = -((top + bottom) / 2 - innerHeight / 2) / ppu - 0.15 * sy;
+      const py = -((top + bottom) / 2 - innerHeight / 2) / ppu - (fitHi + fitLo) / 2 * sy;
       if (fit.sx == null || reduceMotion) { fit.sx = sx; fit.sy = sy; fit.y = py; } else { fit.sx = ease(fit.sx, sx, k); fit.sy = ease(fit.sy, sy, k); fit.y = ease(fit.y, py, k); }
       world.scale.set(fit.sx, fit.sy, 1); world.position.set(0, fit.y, 0);
       sqx = fit.sy / fit.sx;
     } else {
-      world.scale.setScalar(THREE.MathUtils.clamp(5.1 * aspect / 4.2, 0.4, 1));
+      world.scale.setScalar(THREE.MathUtils.clamp(5.1 * aspect / (fitHi - fitLo), 0.4, 1));
       world.position.set(0, 2.2, 0); sqx = 1;
     }
     world.rotation.y = reduceMotion ? 0 : Math.sin(t * 0.3) * 0.06 * live.drift;
