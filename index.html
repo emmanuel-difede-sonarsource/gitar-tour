@@ -396,9 +396,11 @@ document.querySelectorAll('[data-glyph]').forEach(el => {
 // neck: 1 = human review is a narrow throat that holds each PR; 0 = a straight pipe where every PR flows at bypass speed.
 // speed: sim time per wall-clock second for this view (flow and review both scale with it).
 // bore: main pipe half-width at its open ends. tube: Gitar bypass tube half-width (gitar view keeps tube:main at 1:2).
+// pr: PR dot scale. The gitar scene is taller, so it is fitted ~1.2x smaller on screen; pr 1.2 keeps PRs the same
+// on-screen size against the (full-width) pipe as in today.
 const BEATS = {
-  today:       { speed: 0.85, inflow: 2.8, auto: 0,   assist: 0, neck: 1, bore: 0.85, tube: 0.16, camX: 0, camZ: 11,   drift: 0.4 },
-  gitar:       { speed: 0.5,  inflow: 2.8, auto: 0.9, assist: 1, neck: 0, bore: 0.6,  tube: 0.3,  camX: 0, camZ: 11.5, drift: 0.7 }
+  today:       { speed: 0.85, inflow: 2.8, auto: 0,   assist: 0, neck: 1, bore: 0.85, tube: 0.16, pr: 1,   camX: 0, camZ: 11,   drift: 0.4 },
+  gitar:       { speed: 0.5,  inflow: 2.8, auto: 0.9, assist: 1, neck: 0, bore: 0.6,  tube: 0.3,  pr: 1.2, camX: 0, camZ: 11.5, drift: 0.7 }
 };
 const live = structuredClone(BEATS.today);
 
@@ -719,10 +721,10 @@ if (renderer) {
       const y = ease(laneY(p.x, p.off), bypassY(p.x, p.off), smooth(p.b, 0, 1));
       // the beam scans a PR as it sweeps past it (the beam outruns every PR, so it crosses each from behind)
       const fresh = live.assist && !p.auto && !p.scanned && p.x > ZONE_A && beamX > prevBeam && p.x <= beamX && p.x > prevBeam - 0.05;
-      if (fresh) { const was = p.kind; gitarScan(p); if (was === 'ok') ripple(p.x, y, p.size, colPurple); }
+      if (fresh) { const was = p.kind; gitarScan(p); if (was === 'ok') ripple(p.x, y, p.size * live.pr, colPurple); }
       const by = live.assist ? colPurple : colInk;   // who reviewed it: Gitar, or a human
-      if (p.fx === 'fix') ripple(p.x, y, p.size, by);
-      if (p.fx === 'kill') shatter(p.x, y, p.size, by);
+      if (p.fx === 'fix') ripple(p.x, y, p.size * live.pr, by);
+      if (p.fx === 'kill') shatter(p.x, y, p.size * live.pr, by);
       p.fx = null;
       p.m = reduceMotion ? +(p.kind === 'bug') : ease(p.m, +(p.kind === 'bug'), Math.min(1, k * 2.5));   // bug morphs into a dot
       p.sc = reduceMotion || !live.assist ? +!!p.scanned : ease(p.sc || 0, +!!p.scanned, k * 2);
@@ -734,7 +736,7 @@ if (renderer) {
       // a PR under review swells and settles slowly so it stands out at the throat
       const reviewing = !!live.neck && !p.auto && !p.passed && p.x >= -1e-3;   // only the throat holds PRs for review
       p.amp = reduceMotion ? 0 : ease(p.amp || 0, reviewing ? 1 : 0, k);
-      const s = p.size * (1 + 0.35 * p.amp * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 1.1)));
+      const s = p.size * live.pr * (1 + 0.35 * p.amp * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 1.1)));
       if (reviewing && p.hold0) rev = { p, y, s };
       // each PR gets its own depth layer (fill just above its border) so overlapping dots stack cleanly
       const z = 0.03 + (MAX - i) * 0.001;
