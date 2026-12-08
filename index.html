@@ -206,7 +206,7 @@
     <div class="copy">
       <p class="kicker reveal">With Gitar</p>
       <h1 class="reveal">More PRs <em>shipped</em></h1>
-      <p class="lead reveal">Gitar takes low-risk PRs off your best engineers' plates, reviewing, fixing and merging them end to end. On medium and critical PRs it reviews and pushes fixes first, so your engineers review faster.</p>
+      <p class="lead reveal">Gitar takes low-risk PRs and some medium-risk ones off your best engineers' plates, reviewing, fixing and merging them end to end. On the rest it reviews and pushes fixes first, so your engineers review faster.</p>
       <div class="cols reveal">
         <div><b>Developers</b><span>Focus on critical work, with less review time per PR.</span></div>
         <div><b>Managers</b><span>Higher PR throughput from the same team.</span></div>
@@ -391,7 +391,7 @@ document.querySelectorAll('[data-glyph]').forEach(el => {
 });
 
 // ---- beats: every beat defines every key ----
-// inflow: PRs/s opened by coding agents. auto: share of low-risk PRs Gitar approves and merges.
+// inflow: PRs/s opened by coding agents. auto / autoMid: share of low / medium-risk PRs Gitar approves and merges.
 // assist: how much Gitar speeds up human review (it reviews and fixes every PR before a human sees it).
 // neck: 1 = human review is a narrow throat that holds each PR; 0 = a straight pipe where every PR flows at bypass speed.
 // speed: sim time per wall-clock second for this view (flow and review both scale with it).
@@ -399,8 +399,8 @@ document.querySelectorAll('[data-glyph]').forEach(el => {
 // pr: PR dot scale. The gitar scene is taller, so it is fitted ~1.2x smaller on screen; pr 1.2 keeps PRs the same
 // on-screen size against the (full-width) pipe as in today.
 const BEATS = {
-  today:       { speed: 0.85, inflow: 2.8, auto: 0,   assist: 0, neck: 1, bore: 0.85, tube: 0.16, pr: 1,   camX: 0, camZ: 11,   drift: 0.4 },
-  gitar:       { speed: 0.5,  inflow: 2.8, auto: 0.9, assist: 1, neck: 0, bore: 0.6,  tube: 0.3,  pr: 1.2, camX: 0, camZ: 11.5, drift: 0.7 }
+  today:       { speed: 0.85, inflow: 2.8, auto: 0,   autoMid: 0,   assist: 0, neck: 1, bore: 0.85, tube: 0.16, pr: 1,   camX: 0, camZ: 11,   drift: 0.4 },
+  gitar:       { speed: 0.5,  inflow: 2.8, auto: 0.9, autoMid: 1/3, assist: 1, neck: 0, bore: 0.6,  tube: 0.3,  pr: 1.2, camX: 0, camZ: 11.5, drift: 0.7 }
 };
 const live = structuredClone(BEATS.today);
 
@@ -569,18 +569,19 @@ if (renderer) {
 
   // ---- PR flow simulation ----
   // Human-reviewed PRs share one lane and queue behind each other; review time at the throat scales with PR size
-  // (lines of code): an average-size PR takes SERVE seconds. Auto PRs (low risk only, handled by Gitar)
-  // take the bypass channel and are never queued. When Gitar arrives, low-risk PRs already waiting in the queue
+  // (lines of code): an average-size PR takes SERVE seconds. Auto PRs (low risk, and a share of medium risk, handled
+  // by Gitar) take the bypass channel and are never queued. When Gitar arrives, eligible PRs already waiting in the queue
   // peel off into the bypass too (same share as new arrivals, via `u`), at PEEL per second, so the backlog drains.
   // Each PR is also of a kind: 'ok', 'bug' (buggy) or 'bad'. Review rejects a bad PR (it disintegrates) and turns a
   // caught bug into an ok PR. Human review misses every other bug, which ships; Gitar catches every one, in the zone
-  // or as a low-risk bug enters the bypass. Bad PRs never take the bypass. BUG and BAD are illustrative shares.
+  // or as a bug in the bypass passes Gitar's station (it then shows its low or medium risk). Bad PRs never take the bypass. BUG and BAD are illustrative shares.
   const V = 1.0, VB = 0.7, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3, PEEL = 0.6;
   const BUG = 0.18, BAD = 0.08, DIE = 0.45;
   let P = [], acc = 0, bugN = 0;
   const fix = p => { p.kind = 'ok'; p.fx = 'fix'; };
   const kill = p => { p.dead = true; p.die = 0; p.fx = 'kill'; };
   const humanVerdict = p => { if (p.kind === 'bad') kill(p); else if (p.kind === 'bug' && bugN++ % 2) fix(p); };
+  const bypassShare = (risk, kind) => kind === 'bad' ? 0 : [live.auto, live.autoMid, 0][risk];
   const gitarScan = p => { p.scanned = true; if (p.kind === 'bug') fix(p); else if (p.kind === 'bad') kill(p); };
   function step(dt) {
     acc = Math.min(acc + live.inflow * dt, 1.5);
@@ -588,7 +589,7 @@ if (renderer) {
       acc -= 1;
       const r = rand(), risk = r < CRIT ? 2 : r < CRIT + MID ? 1 : 0, crit = risk === 2;
       const q = rand(), kind = q < BAD ? 'bad' : q < BAD + BUG ? 'bug' : 'ok';
-      const u = rand(), auto = risk === 0 && kind !== 'bad' && u < live.auto, off = rand() * 2 - 1;
+      const u = rand(), auto = u < bypassShare(risk, kind), off = rand() * 2 - 1;
       if (P.length >= MAX) continue;
       if (!auto) { let lead = null; for (let i = P.length - 1; i >= 0; i--) if (!P[i].auto && !P[i].dead) { lead = P[i]; break; }
         if (lead && lead.x < X0 + GAP) continue; }   // agents are backed up: this PR waits off-screen
@@ -598,8 +599,8 @@ if (renderer) {
     let ahead = null;
     for (const p of P) {
       if (p.dead) { p.die += dt; continue; }   // a rejected PR stays put while it disintegrates; the queue moves past it
-      if (!p.auto && p.risk === 0 && p.kind !== 'bad' && !p.passed && p.u < live.auto && rand() < PEEL * dt) p.auto = true;
-      if (p.auto) { p.b = Math.min(1, p.b + 0.7 * dt); p.x += VB * dt; if (p.kind === 'bug' && p.x > -2.9) fix(p); continue; }
+      if (!p.auto && !p.passed && p.u < bypassShare(p.risk, p.kind) && rand() < PEEL * dt) p.auto = true;
+      if (p.auto) { p.b = Math.min(1, p.b + 0.7 * dt); p.x += VB * dt; if (p.kind === 'bug' && p.x > 0) fix(p); continue; }
       // with no neck nothing stops at review: every PR keeps bypass speed straight through
       let nx = p.x + (live.neck ? V : VB) * dt;
       if (!p.passed && nx >= 0) { if (live.neck) nx = 0; else p.passed = true; }
