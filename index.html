@@ -487,8 +487,7 @@ if (renderer) {
   world.add(dots, borders);
 
   // Gitar zone scan: a purple beam with a fading trail sweeps the zone left to right every SCAN_P sim seconds.
-  // Each human-bound PR it crosses is scanned: its border turns purple, a ring ripples off it, and it gains a
-  // small purple badge, the fix Gitar pushed to the PR, which it carries on to review and merge.
+  // Each human-bound PR it crosses is scanned: its border turns purple and a ring ripples off it.
   const SCAN_P = 1.2;
   const beam = new THREE.Group(); beam.visible = false; world.add(beam);
   beam.add(new THREE.Mesh(new THREE.PlaneGeometry(0.022, 1), new THREE.MeshBasicMaterial({ color: C.purple })));
@@ -497,8 +496,6 @@ if (renderer) {
     m.position.set(-0.05 * j + 0.014, 0, -0.001); beam.add(m);
   }
   beam.position.z = 0.02;
-  const badges = new THREE.InstancedMesh(new THREE.CircleGeometry(0.036, 20), new THREE.MeshBasicMaterial({ color: C.purple }), MAX);
-  badges.frustumCulled = false; world.add(badges);
   const ripples = Array.from({ length: 16 }, () => {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.082, 32), new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 }));
     m.userData.life = 1; world.add(m); return m;
@@ -657,7 +654,6 @@ if (renderer) {
     beamX = ZONE_A + (ZONE_B - ZONE_A) * ((t / SCAN_P) % 1);
     beam.position.x = beamX; beam.scale.set(sqx, 2 * (halfW(beamX) - pw), 1);
     beam.children.forEach(m => m.visible = beamX + (m.position.x - 0.025) * sqx > ZONE_A);   // trail stays inside the zone
-    let nb = 0;
     P.forEach((p, i) => {
       const y = ease(laneY(p.x, p.off), bypassY(p.x, p.off), smooth(p.b, 0, 1));
       // the beam scans a PR as it sweeps past it (the beam outruns every PR, so it crosses each from behind)
@@ -679,13 +675,7 @@ if (renderer) {
       borders.setMatrixAt(i, dummy.matrix);
       dummy.position.z = z + 0.0005; dummy.updateMatrix();
       dots.setMatrixAt(i, dummy.matrix);
-      if (p.scanned && !p.auto) {   // fix badge on the dot's upper-right rim
-        const r = 0.075 * s;
-        dummy.position.set(p.x + 0.7 * r * sqx, y + 0.7 * r, z + 0.0008); dummy.scale.set(p.sc * sqx, p.sc, 1); dummy.updateMatrix();
-        badges.setMatrixAt(nb++, dummy.matrix);
-      }
     });
-    badges.count = nb; badges.instanceMatrix.needsUpdate = true;
     ripples.forEach(m => {
       const u = m.userData; if (u.life >= 1) { m.material.opacity = 0; return; }
       u.life = Math.min(1, u.life + dt / 0.7);
