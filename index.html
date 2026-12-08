@@ -85,7 +85,6 @@
   .legend .chan{display:inline-block;vertical-align:middle;margin-right:8px;width:26px;height:9px;border-block:2px solid var(--purple);background:color-mix(in srgb,var(--purple) 10%,var(--bg))}
   .legend .zone{position:relative;display:inline-block;vertical-align:middle;margin-right:8px;width:26px;height:12px;border-block:2px solid var(--purple);background:color-mix(in srgb,var(--purple) 7%,var(--bg))}
   .legend .zone::after{content:'';position:absolute;left:60%;top:0;bottom:0;width:2px;background:var(--purple)}
-  .legend img{width:14px;height:14px;vertical-align:middle;margin-right:8px}
   .legend svg{width:14px;height:14px;vertical-align:middle;margin-right:8px;fill:var(--ink)}
   #fallback{display:none;position:fixed;inset:0;z-index:0;background:var(--bg)}
 
@@ -222,14 +221,13 @@
 <div class="legend" aria-label="Legend">
   <div class="grp">
     <span><i class="sm"></i><i class="lg"></i>PR size</span>
-    <span><span class="risk"><b></b><b></b><b></b></span>Risk: low · medium · critical</span>
+    <span><span class="risk"><b></b><b></b><b></b></span>Risk</span>
     <span><svg viewBox="0 0 24 24" data-glyph="bug"></svg>Buggy PR</span>
     <span><svg viewBox="0 0 24 24" data-glyph="lock"></svg>Insecure PR</span>
     <span><svg viewBox="0 0 24 24" data-glyph="skull"></svg>Bad PR, rejected in review</span>
     <span><svg viewBox="0 0 16 16"><circle cx="8" cy="4.5" r="2.6"/><path d="M2 14a6 6 0 0 1 12 0z"/></svg>Human reviewer</span>
   </div>
   <div class="grp gitar">
-    <span><img src="design/gitar/assets/Logos/gitar-icon-purple.svg" alt="">Gitar reviewer</span>
     <span><span class="zone"></span>Gitar in the CI</span>
     <span><span class="chan"></span>Fully automated by Gitar: reviewed, fixed, approved and merged</span>
   </div>
