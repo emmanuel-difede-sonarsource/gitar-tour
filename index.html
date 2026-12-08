@@ -90,14 +90,17 @@
   #fallback{display:none;position:fixed;inset:0;z-index:0;background:var(--bg)}
 
   /* the Gitar reviewer at the throat doubles as a lens button that opens the review-coverage schema */
-  .lens-btn{display:block;padding:0;border:0;background:none;cursor:zoom-in;pointer-events:none;border-radius:50%}
-  .lens-btn img{display:block;height:100%;width:auto}
-  .lens-badge{position:absolute;right:-55%;bottom:-34%;width:70%;height:auto;fill:var(--bg);stroke:var(--purple);stroke-width:2.4;stroke-linecap:round;transition:transform .3s cubic-bezier(.22,1,.36,1)}
-  .lens-btn::after{content:'';position:absolute;inset:-22%;border:1.6px solid var(--purple);border-radius:50%;opacity:0;animation:ping 2.6s cubic-bezier(.22,1,.36,1) infinite}
+  .lens-btn{display:flex;align-items:center;gap:6px;box-sizing:border-box;min-height:32px;padding:0 6px 0 5px;border:1.6px solid var(--purple);background:var(--surface);border-radius:999px;color:var(--purple);font:var(--text-kicker);font-size:clamp(10px,.75vw,11px);font-weight:700;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;cursor:zoom-in;pointer-events:none;transition:background-color .3s}
+  .lens-btn img{display:block;height:70%;width:auto}
+  .lens-badge{flex:none;height:62%;width:auto;transition:transform .3s cubic-bezier(.22,1,.36,1)}
+  .lens-badge circle:first-child{fill:var(--purple)}
+  .lens-badge .glass{fill:none;stroke:var(--bg);stroke-width:2.4;stroke-linecap:round}
+  .lens-btn::after{content:'';position:absolute;inset:-5px;border:1.4px solid var(--purple);border-radius:999px;opacity:0;animation:ping 2.6s cubic-bezier(.22,1,.36,1) infinite}
+  .lens-btn:hover,.lens-btn:focus-visible,body.lens-hint .lens-btn{background:color-mix(in srgb,var(--purple) 12%,var(--surface))}
   .lens-btn:hover .lens-badge,.lens-btn:focus-visible .lens-badge,body.lens-hint .lens-badge{transform:scale(1.3)}
   body.lens-hint .lens-btn::after{animation-duration:1.2s}
   .lens-btn:focus-visible{outline:2px solid var(--purple);outline-offset:6px}
-  @keyframes ping{0%{opacity:.55;transform:scale(.8)}70%,100%{opacity:0;transform:scale(1.3)}}
+  @keyframes ping{0%{opacity:.55;transform:scale(.96,.8)}70%,100%{opacity:0;transform:scale(1.06,1.3)}}
 
   #lens{--jira:#0052cc}
   :root[data-theme="dark"] #lens{--jira:#4c9aff}
@@ -564,29 +567,27 @@ if (renderer) {
     { x: 2.3,  y: -0.98, text: 'Shipped' },
     { x: 0,    y: 1.76,  tube: true, text: 'Gitar reviews, fixes, approves and merges', purple: true, cls: 'above', vis: () => live.auto },
     { x: 0,    y: -0.98, review: true, text: '+ Gitar zone: scans each PR, pushes fixes', purple: true, cls: 'under', vis: () => live.assist },
-    // Gitar joins the review team: one icon, a reviewer's height, between the two top reviewers. It carries a
-    // lens badge and opens the review-coverage schema when clicked.
-    { x: 0, y: 0.67, halfH: 0.2, logo: true, vis: () => live.assist }
+    // Gitar's station: a labelled pill in the middle of the Gitar zone with a lens badge; it opens the
+    // review-coverage schema when clicked.
+    { x: 0, y: 0, halfH: 0.26, logo: true, vis: () => live.assist }
   ];
   LABELS.forEach(l => {
     if (l.logo) {
       l.el = document.createElement('button'); l.el.type = 'button'; l.el.className = 'node-logo lens-btn'; l.el.tabIndex = -1;
-      l.el.setAttribute('aria-label', 'See what Gitar checks'); l.el.title = 'See what Gitar checks';
-      l.el.innerHTML = '<img src="design/gitar/assets/Logos/gitar-icon-purple.svg" alt=""><svg class="lens-badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15.2 15.2l6 6"/></svg>';
+      
+      l.el.innerHTML = '<img src="design/gitar/assets/Logos/gitar-icon-purple.svg" alt=""><span>See what Gitar checks</span><svg class="lens-badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><g class="glass"><circle cx="10.5" cy="10.5" r="4.5"/><path d="M14 14l4 4"/></g></svg>';
       l.el.addEventListener('click', openLens);
     }
     else { l.el = document.createElement('div'); l.el.className = 'node-label' + (l.purple ? ' purple' : '') + (l.cls ? ' ' + l.cls : ''); l.el.textContent = l.text; l.el.setAttribute('aria-hidden', 'true'); }
     if (l.vis) l.el.style.opacity = 0; labelsEl.appendChild(l.el);
   });
   const shippedEl = LABELS[2].el;
-  // place what hangs off the pipe's shape for the current beat: reviewers outside the throat walls, the Gitar
-  // icon between the top two, the review labels under the bottom two, the bypass label over the tube
+  // place what hangs off the pipe's shape for the current beat: reviewers outside the throat walls, the review labels under the bottom two, the bypass label over the tube
   function layout() {
     const ry = reviewerY();
     persons.forEach(g => g.position.y = g.userData.side * ry);
     LABELS.forEach(l => {
       if (l.review) l.y = -(ry + 0.33);
-      if (l.logo) l.y = ry + 0.02;
       if (l.tube) l.y = tubePeak() + TUBE_HW + 0.1;
     });
     fitLo = -(ry + 0.33) - 0.97; fitHi = tubePeak() + TUBE_HW + 0.59;   // vertical extent incl. labels
