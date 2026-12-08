@@ -21,7 +21,7 @@
   .node-label.purple{color:var(--purple)}
   .node-label.above{transform:translate(-50%,-100%)}
   .node-label.under{margin-top:1.6em}
-  .node-logo{position:absolute;width:auto;transform:translate(-50%,-50%)}
+  .node-logo{position:absolute;width:auto;height:clamp(30px,2.5vw,38px);transform:translate(-50%,-50%)}
   .node-clock{position:absolute;width:24px;height:24px;transform:translate(0,-50%);opacity:0}
 
   nav.top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:var(--space-6) var(--space-12)}
@@ -430,7 +430,7 @@ if (renderer) {
   const TUBE_WALL = 0.03;
   const rise = (x, a, b) => smooth(x, -b, -a) * (1 - smooth(x, a, b));
   const reviewerY = () => halfW(0.55) + 0.34;   // reviewers sit just outside the pipe wall at the throat
-  const tubePeak = () => Math.max(1.5, reviewerY() + 0.45);
+  const tubePeak = () => Math.max(1.5, reviewerY() + 0.45 + 1.3 * live.assist);   // the Gitar view leaves room for the lens button
   const tubeC = x => { const c0 = halfW(x) - live.tube; return c0 + (tubePeak() - c0) * rise(x, 2.4, 3.2); };
   const bypassY = (x, o) => { const l = laneY(x, o); return l + (tubeC(x) - l) * rise(x, 2.8, 3.45); };
   const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple);
@@ -626,9 +626,9 @@ if (renderer) {
     { x: 2.3,  y: -0.98, text: 'Shipped' },
     { x: 0,    y: 1.76,  tube: true, text: 'Gitar reviews, fixes, approves and merges', purple: true, cls: 'above', vis: () => live.auto },
     { x: 0,    y: -0.98, review: true, text: '+ Gitar zone: scans each PR, pushes fixes', purple: true, cls: 'under', vis: () => live.assist },
-    // Gitar's station: a labelled pill in the middle of the Gitar zone with a lens badge; it opens the
-    // review-coverage schema when clicked.
-    { x: 0, y: 0, halfH: 0.26, logo: true, vis: () => live.assist }
+    // Gitar's station: a labelled pill with a lens badge in the gap between the main pipe and the bypass tube, over
+    // the zone; it opens the review-coverage schema when clicked.
+    { x: 0, y: 1.4, gap: true, logo: true, vis: () => live.assist }
   ];
   LABELS.forEach(l => {
     if (l.logo) {
@@ -648,6 +648,7 @@ if (renderer) {
     LABELS.forEach(l => {
       if (l.review) l.y = -(ry + 0.33);
       if (l.tube) l.y = tubePeak() + live.tube + 0.1;
+      if (l.gap) l.y = (ry + 0.21 + tubePeak() - live.tube) / 2;   // midway between the top reviewers' heads and the tube
     });
     fitLo = -(ry + 0.33) - 0.97; fitHi = tubePeak() + live.tube + 0.59;   // vertical extent incl. labels
   }
@@ -784,8 +785,6 @@ if (renderer) {
       v.set(l.x, l.y, 0).applyMatrix4(world.matrixWorld).project(camera);
       l.el.style.left = ((v.x * .5 + .5) * innerWidth) + 'px';
       l.el.style.top = ((-v.y * .5 + .5) * innerHeight) + 'px';
-      if (l.halfH) { const mid = v.y; v.set(l.x, l.y + l.halfH, 0).applyMatrix4(world.matrixWorld).project(camera);
-        l.el.style.height = ((v.y - mid) * innerHeight) + 'px'; }   // twice the projected half-height, in px (NDC spans 2)
     });
 
     renderer.render(scene, camera);
