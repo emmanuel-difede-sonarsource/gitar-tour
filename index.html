@@ -394,10 +394,11 @@ document.querySelectorAll('[data-glyph]').forEach(el => {
 // inflow: PRs/s opened by coding agents. auto: share of low-risk PRs Gitar approves and merges.
 // assist: how much Gitar speeds up human review (it reviews and fixes every PR before a human sees it).
 // neck: 1 = human review is a narrow throat that holds each PR; 0 = a straight pipe where every PR flows at bypass speed.
+// speed: sim time per wall-clock second for this view (flow and review both scale with it).
 // bore: main pipe half-width at its open ends. tube: Gitar bypass tube half-width (gitar view keeps tube:main at 1:2).
 const BEATS = {
-  today:       { inflow: 2.8, auto: 0,   assist: 0, neck: 1, bore: 0.85, tube: 0.16, camX: 0, camZ: 11,   drift: 0.4 },
-  gitar:       { inflow: 2.8, auto: 0.9, assist: 1, neck: 0, bore: 0.6,  tube: 0.3,  camX: 0, camZ: 11.5, drift: 0.7 }
+  today:       { speed: 0.85, inflow: 2.8, auto: 0,   assist: 0, neck: 1, bore: 0.85, tube: 0.16, camX: 0, camZ: 11,   drift: 0.4 },
+  gitar:       { speed: 0.5,  inflow: 2.8, auto: 0.9, assist: 1, neck: 0, bore: 0.6,  tube: 0.3,  camX: 0, camZ: 11.5, drift: 0.7 }
 };
 const live = structuredClone(BEATS.today);
 
@@ -569,11 +570,10 @@ if (renderer) {
   // (lines of code): an average-size PR takes SERVE seconds. Auto PRs (low risk only, handled by Gitar)
   // take the bypass channel and are never queued. When Gitar arrives, low-risk PRs already waiting in the queue
   // peel off into the bypass too (same share as new arrivals, via `u`), at PEEL per second, so the backlog drains.
-  // SPEED scales sim time against wall-clock time: 0.5 plays the whole flow at half speed
   // Each PR is also of a kind: 'ok', 'bug' (buggy) or 'bad'. Review rejects a bad PR (it disintegrates) and turns a
   // caught bug into an ok PR. Human review misses every other bug, which ships; Gitar catches every one, in the zone
   // or as a low-risk bug enters the bypass. Bad PRs never take the bypass. BUG and BAD are illustrative shares.
-  const SPEED = 0.5, V = 1.0, VB = 0.7, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3, PEEL = 0.6;
+  const V = 1.0, VB = 0.7, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3, PEEL = 0.6;
   const BUG = 0.18, BAD = 0.08, DIE = 0.45;
   let P = [], acc = 0, bugN = 0;
   const fix = p => { p.kind = 'ok'; p.fx = 'fix'; };
@@ -681,8 +681,8 @@ if (renderer) {
   function frame() {
     const dt = Math.min(clock.getDelta(), 0.05);
     const k = reduceMotion ? 1 : 1 - Math.pow(0.001, dt);
-    if (warmedFor !== beat) { jumpTo(beat); warmedFor = beat; } else if (!reduceMotion) step(dt * SPEED);
-    const t = simT += dt * SPEED;
+    if (warmedFor !== beat) { jumpTo(beat); warmedFor = beat; } else if (!reduceMotion) step(dt * live.speed);
+    const t = simT += dt * live.speed;
 
     const wide = innerWidth > 760;
     const aspect = innerWidth / innerHeight;
