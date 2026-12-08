@@ -224,6 +224,7 @@
     <span><i class="sm"></i><i class="lg"></i>PR size</span>
     <span><span class="risk"><b></b><b></b><b></b></span>Risk: low · medium · critical</span>
     <span><svg viewBox="0 0 24 24" data-glyph="bug"></svg>Buggy PR</span>
+    <span><svg viewBox="0 0 24 24" data-glyph="lock"></svg>Insecure PR</span>
     <span><svg viewBox="0 0 24 24" data-glyph="skull"></svg>Bad PR, rejected in review</span>
     <span><svg viewBox="0 0 16 16"><circle cx="8" cy="4.5" r="2.6"/><path d="M2 14a6 6 0 0 1 12 0z"/></svg>Human reviewer</span>
   </div>
@@ -380,6 +381,10 @@ const GLYPHS = {
            'M12 3.1a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 1 0 0-4.2z'],
     stroke: 'M7.8 11.4L4.2 9.4M7.6 14.4H3.6M7.9 17.4l-3.5 2.4M16.2 11.4l3.6-2M16.4 14.4h4M16.1 17.4l3.5 2.4M11 3.6L9.4 1.8M13 3.6l1.6-1.8'
   },
+  lock: {
+    fill: ['M5.5 11h13A1.5 1.5 0 0 1 20 12.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-7A1.5 1.5 0 0 1 5.5 11zM12 13.6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM11.35 15.6h1.3v2.8h-1.3z'],
+    stroke: 'M16 11V6.6a4 4 0 0 0-8 0V8', w: 2.4   // open shackle: the left leg is out of the body
+  },
   skull: {
     fill: ['M12 2.2c-4.8 0-8.3 3.5-8.3 8 0 2.6 1.1 4.5 2.9 5.7v3.2c0 .8.7 1.5 1.5 1.5h7.8c.8 0 1.5-.7 1.5-1.5v-3.2c1.8-1.2 2.9-3.1 2.9-5.7 0-4.5-3.5-8-8.3-8zM8.7 9.1a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 1 0 0-4.2zM15.3 9.1a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 1 0 0-4.2zM12 13.6l-1.2 2.3h2.4zM10.1 17.6h1v3h-1zM12.9 17.6h1v3h-1z']
   }
@@ -387,7 +392,7 @@ const GLYPHS = {
 document.querySelectorAll('[data-glyph]').forEach(el => {
   const g = GLYPHS[el.dataset.glyph];
   el.innerHTML = g.fill.map(d => `<path fill-rule="evenodd" d="${d}"/>`).join('')
-    + (g.stroke ? `<path d="${g.stroke}" style="fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round"/>` : '');
+    + (g.stroke ? `<path d="${g.stroke}" style="fill:none;stroke:var(--ink);stroke-width:${g.w || 1.7};stroke-linecap:round"/>` : '');
 });
 
 // ---- beats: every beat defines every key ----
@@ -511,11 +516,11 @@ if (renderer) {
   dots.frustumCulled = borders.frustumCulled = false;
   for (let i = 0; i < MAX; i++) { dots.setColorAt(i, colInk); borders.setColorAt(i, colInk); }
   world.add(dots, borders);
-  // buggy and bad PRs are drawn as a bug or a skull instead of a dot, tinted like the border (ink, or Gitar purple)
+  // buggy, insecure and bad PRs are drawn as a bug, an open lock or a skull instead of a dot, tinted like the border (ink, or Gitar purple)
   function glyphMesh(g) {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const x = c.getContext('2d'); x.scale(128 / 24, 128 / 24);
-    x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = 1.7; x.lineCap = 'round';
+    x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = g.w || 1.7; x.lineCap = 'round';
     g.fill.forEach(d => x.fill(new Path2D(d), 'evenodd'));
     if (g.stroke) x.stroke(new Path2D(g.stroke));
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
@@ -523,7 +528,7 @@ if (renderer) {
     m.frustumCulled = false; for (let i = 0; i < MAX; i++) m.setColorAt(i, colInk);
     world.add(m); return m;
   }
-  const bugs = glyphMesh(GLYPHS.bug), skulls = glyphMesh(GLYPHS.skull);
+  const bugs = glyphMesh(GLYPHS.bug), locks = glyphMesh(GLYPHS.lock), skulls = glyphMesh(GLYPHS.skull);
 
   // a rejected PR disintegrates: its skull shrinks away while debris bursts off it (own RNG, so the sim stays seeded)
   const DEBRIS = 240;
@@ -572,35 +577,37 @@ if (renderer) {
   // (lines of code): an average-size PR takes SERVE seconds. Auto PRs (low risk, and a share of medium risk, handled
   // by Gitar) take the bypass channel and are never queued. When Gitar arrives, eligible PRs already waiting in the queue
   // peel off into the bypass too (same share as new arrivals, via `u`), at PEEL per second, so the backlog drains.
-  // Each PR is also of a kind: 'ok', 'bug' (buggy) or 'bad'. Review rejects a bad PR (it disintegrates) and turns a
-  // caught bug into an ok PR. Human review misses every other bug, which ships; Gitar catches every one, in the zone
-  // or as a bug in the bypass passes Gitar's station (it then shows its low or medium risk). Bad PRs never take the bypass. BUG and BAD are illustrative shares.
+  // Each PR is also of a kind: 'ok', 'bug' (buggy), 'sec' (insecure) or 'bad'. Review rejects a bad PR (it disintegrates)
+  // and turns a caught flaw (bug or insecure) into an ok PR. Human review misses every other flaw of each kind, which ships;
+  // Gitar catches every one, in the zone or as a flawed PR in the bypass passes Gitar's station (it then shows its low or
+  // medium risk). Bad PRs never take the bypass. BUG, SEC and BAD are illustrative shares.
   const V = 1.0, VB = 0.7, GAP = 0.17, SERVE = 1.4, AVG_SIZE = 0.85, CRIT = 0.2, MID = 0.3, PEEL = 0.6;
-  const BUG = 0.18, BAD = 0.08, DIE = 0.45;
-  let P = [], acc = 0, bugN = 0;
+  const BUG = 0.18, SEC = 0.12, BAD = 0.08, DIE = 0.45;
+  let P = [], acc = 0, missN = { bug: 0, sec: 0 };
+  const flawed = p => p.kind === 'bug' || p.kind === 'sec';
   const fix = p => { p.kind = 'ok'; p.fx = 'fix'; };
   const kill = p => { p.dead = true; p.die = 0; p.fx = 'kill'; };
-  const humanVerdict = p => { if (p.kind === 'bad') kill(p); else if (p.kind === 'bug' && bugN++ % 2) fix(p); };
+  const humanVerdict = p => { if (p.kind === 'bad') kill(p); else if (flawed(p) && missN[p.kind]++ % 2) fix(p); };
   const bypassShare = (risk, kind) => kind === 'bad' ? 0 : [live.auto, live.autoMid, 0][risk];
-  const gitarScan = p => { p.scanned = true; if (p.kind === 'bug') fix(p); else if (p.kind === 'bad') kill(p); };
+  const gitarScan = p => { p.scanned = true; if (flawed(p)) fix(p); else if (p.kind === 'bad') kill(p); };
   function step(dt) {
     acc = Math.min(acc + live.inflow * dt, 1.5);
     while (acc >= 1) {
       acc -= 1;
       const r = rand(), risk = r < CRIT ? 2 : r < CRIT + MID ? 1 : 0, crit = risk === 2;
-      const q = rand(), kind = q < BAD ? 'bad' : q < BAD + BUG ? 'bug' : 'ok';
+      const q = rand(), kind = q < BAD ? 'bad' : q < BAD + BUG ? 'bug' : q < BAD + BUG + SEC ? 'sec' : 'ok';
       const u = rand(), auto = u < bypassShare(risk, kind), off = rand() * 2 - 1;
       if (P.length >= MAX) continue;
       if (!auto) { let lead = null; for (let i = P.length - 1; i >= 0; i--) if (!P[i].auto && !P[i].dead) { lead = P[i]; break; }
         if (lead && lead.x < X0 + GAP) continue; }   // agents are backed up: this PR waits off-screen
       const size = 0.45 + rand() * rand() * 1.6;   // lines of code: most PRs small, a few large (mean AVG_SIZE)
-      P.push({ x: X0, off, risk, crit, kind, m: +(kind !== 'ok'), auto, u, size, hold: -1, passed: false, b: auto ? 1 : 0 });
+      P.push({ x: X0, off, risk, crit, kind, glyph: kind, m: +(kind !== 'ok'), auto, u, size, hold: -1, passed: false, b: auto ? 1 : 0 });
     }
     let ahead = null;
     for (const p of P) {
       if (p.dead) { p.die += dt; continue; }   // a rejected PR stays put while it disintegrates; the queue moves past it
       if (!p.auto && !p.passed && p.u < bypassShare(p.risk, p.kind) && rand() < PEEL * dt) p.auto = true;
-      if (p.auto) { p.b = Math.min(1, p.b + 0.7 * dt); p.x += VB * dt; if (p.kind === 'bug' && p.x > 0) fix(p); continue; }
+      if (p.auto) { p.b = Math.min(1, p.b + 0.7 * dt); p.x += VB * dt; if (flawed(p) && p.x > 0) fix(p); continue; }
       // with no neck nothing stops at review: every PR keeps bypass speed straight through
       let nx = p.x + (live.neck ? V : VB) * dt;
       if (!p.passed && nx >= 0) { if (live.neck) nx = 0; else p.passed = true; }
@@ -618,8 +625,8 @@ if (renderer) {
   const warm = sec => { for (let i = 0; i < sec / 0.05; i++) step(0.05); };
   // on a mode switch, every dot goes straight to where that mode's steady flow puts it: snap `live` to the
   // beat and replay the sim from empty for long enough to fill the pipe
-  const jumpTo = b => { Object.assign(live, BEATS[b]); buildPipe(); layout(); P = []; acc = 0; bugN = 0; warm(15);
-    P.forEach(p => { p.fx = null; p.m = +(p.kind === 'bug'); }); bits = []; };
+  const jumpTo = b => { Object.assign(live, BEATS[b]); buildPipe(); layout(); P = []; acc = 0; missN = { bug: 0, sec: 0 }; warm(15);
+    P.forEach(p => { p.fx = null; p.m = +flawed(p); }); bits = []; };
 
   // HTML labels (text never goes in WebGL)
   const labelsEl = document.getElementById('labels');
@@ -727,13 +734,13 @@ if (renderer) {
       if (p.fx === 'fix') ripple(p.x, y, p.size * live.pr, by);
       if (p.fx === 'kill') shatter(p.x, y, p.size * live.pr, by);
       p.fx = null;
-      p.m = reduceMotion ? +(p.kind === 'bug') : ease(p.m, +(p.kind === 'bug'), Math.min(1, k * 2.5));   // bug morphs into a dot
+      p.m = reduceMotion ? +flawed(p) : ease(p.m, +flawed(p), Math.min(1, k * 2.5));   // a fixed bug or lock morphs into a dot
       p.sc = reduceMotion || !live.assist ? +!!p.scanned : ease(p.sc || 0, +!!p.scanned, k * 2);
       // border turns Gitar purple once Gitar has the PR: scanned in the zone, or taken into the bypass tube
       tmp.copy(colInk).lerp(colPurple, Math.max(p.sc, smooth(p.x, -3.4, -2.9) * p.b));
       borders.setColorAt(i, tmp);
       dots.setColorAt(i, colRisk[p.risk]);
-      bugs.setColorAt(i, tmp); skulls.setColorAt(i, tmp);
+      bugs.setColorAt(i, tmp); locks.setColorAt(i, tmp); skulls.setColorAt(i, tmp);
       // a PR under review swells and settles slowly so it stands out at the throat
       const reviewing = !!live.neck && !p.auto && !p.passed && p.x >= -1e-3;   // only the throat holds PRs for review
       p.amp = reduceMotion ? 0 : ease(p.amp || 0, reviewing ? 1 : 0, k);
@@ -744,7 +751,8 @@ if (renderer) {
       const bad = p.kind === 'bad', dotS = bad ? 0 : s * (1 - p.m), gs = s * Math.max(1, 1.1 / p.size);   // glyphs stay legible on small PRs
       const put = (mesh, sc, dz) => { dummy.position.set(p.x, y, z + dz); dummy.scale.set(sc * sqx + 1e-6, sc + 1e-6, 1); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); };
       put(borders, dotS, 0); put(dots, dotS, 0.0005);
-      put(bugs, bad ? 0 : gs * p.m, 0.0007);
+      put(bugs, p.glyph === 'bug' ? gs * p.m : 0, 0.0007);
+      put(locks, p.glyph === 'sec' ? gs * p.m : 0, 0.0007);
       put(skulls, bad ? gs * (1 - smooth(p.die || 0, 0, DIE)) : 0, 0.0007);
     });
     ripples.forEach(m => {
@@ -753,8 +761,8 @@ if (renderer) {
       const e = 1 - Math.pow(1 - u.life, 3), sc = u.s * (1 + 1.8 * e);
       m.scale.set(sc * sqx, sc, 1); m.material.opacity = 0.8 * (1 - u.life);
     });
-    dots.count = borders.count = bugs.count = skulls.count = P.length;
-    [dots, borders, bugs, skulls].forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
+    dots.count = borders.count = bugs.count = locks.count = skulls.count = P.length;
+    [dots, borders, bugs, locks, skulls].forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
     bits = bits.filter(b => (b.life += dt) < b.dur);
     bits.forEach((b, i) => {
       b.x += b.vx * dt; b.y += b.vy * dt; b.vy -= 0.5 * dt;
