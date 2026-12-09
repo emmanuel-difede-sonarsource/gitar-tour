@@ -36,9 +36,10 @@
   .chapter{position:fixed;inset:0;z-index:2;display:flex;align-items:flex-start;padding:84px var(--space-12) var(--space-12);visibility:hidden;pointer-events:none;transition:visibility 0s .4s}
   .chapter.active{visibility:visible;pointer-events:none;transition:none}
   .chapter .copy{pointer-events:auto}
+  :root{--legend-w:clamp(220px,21vw,300px)}
   .copy{max-width:1040px}
   @media (min-width:761px){
-    .copy{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:var(--space-12);align-items:start}
+    .copy{max-width:min(1040px,100vw - 2*var(--space-12) - var(--legend-w) - var(--space-8));display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:var(--space-12);align-items:start}
     .copy>.kicker,.copy>h1{grid-column:1/-1}
     .copy>.lead{grid-column:1;margin-bottom:var(--space-4)}
     .copy>.cols{grid-column:2;grid-row:3;margin-top:var(--space-2)}
@@ -78,18 +79,23 @@
   .chapter.active .reveal:nth-child(4){transition-delay:.15s}
   .chapter.active .reveal:nth-child(5){transition-delay:.2s}
 
-  .legend{position:fixed;left:var(--space-12);right:var(--space-12);bottom:var(--space-6);z-index:5;display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-8);font:var(--text-kicker);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);pointer-events:none}
-  .legend .grp{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);align-items:center}
-  .legend .grp.gitar{opacity:0;transition:opacity .5s;color:var(--purple)}
-  body[data-view="gitar"] .legend .grp.gitar{opacity:1}
-  .legend i{--f:color-mix(in srgb,var(--ink) 50%,var(--bg));--c:var(--ink);display:inline-block;box-sizing:border-box;vertical-align:middle;margin-right:8px;border-radius:50%;border:2px solid var(--c);background:var(--f);width:11px;height:11px}
+  .legend{position:fixed;top:84px;right:var(--space-12);z-index:3;box-sizing:border-box;width:var(--legend-w);display:flex;flex-direction:column;padding:var(--space-4) var(--space-6);background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid var(--rule);border-radius:var(--radius-card);font:var(--text-kicker);font-size:11px;letter-spacing:.1em;line-height:1.35;text-transform:uppercase;color:var(--muted);pointer-events:none}
+  .legend>b{font-weight:400;letter-spacing:.12em;color:var(--ink);margin-bottom:var(--space-2)}
+  .legend .grp{display:flex;flex-direction:column;gap:6px}
+  .legend .grp>span{display:flex;align-items:center}
+  .legend .grp.gitar{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .5s,opacity .5s;color:var(--purple)}
+  .legend .grp.gitar>div{overflow:hidden;display:flex;flex-direction:column;gap:6px}
+  .legend .grp.gitar>div>span{display:flex;align-items:center}
+  .legend .grp.gitar>div>span:first-child{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--rule)}
+  body[data-view="gitar"] .legend .grp.gitar{grid-template-rows:1fr;opacity:1}
+  .legend i{--f:color-mix(in srgb,var(--ink) 50%,var(--bg));--c:var(--ink);display:inline-block;flex:none;box-sizing:border-box;vertical-align:middle;margin-right:8px;border-radius:50%;border:2px solid var(--c);background:var(--f);width:11px;height:11px}
   .legend i.sm{width:8px;height:8px} .legend i.lg{width:15px;height:15px;margin-left:4px}
-  .legend .risk{display:inline-flex;vertical-align:middle;margin-right:8px;height:9px;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
+  .legend .risk{flex:none;display:inline-flex;vertical-align:middle;margin-right:8px;height:9px;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
   .legend .risk b{width:18px;background:var(--success)} .legend .risk b+b{background:var(--warning)} .legend .risk b+b+b{background:var(--error)}
-  .legend .chan{display:inline-block;vertical-align:middle;margin-right:8px;width:26px;height:9px;border-block:2px solid var(--purple);background:color-mix(in srgb,var(--purple) 10%,var(--bg))}
-  .legend .zone{position:relative;display:inline-block;vertical-align:middle;margin-right:8px;width:26px;height:12px;border-block:2px solid var(--purple);background:color-mix(in srgb,var(--purple) 7%,var(--bg))}
+  .legend .chan{flex:none;display:inline-block;vertical-align:middle;margin-right:8px;width:26px;height:9px;border-block:2px solid var(--purple);background:color-mix(in srgb,var(--purple) 10%,var(--bg))}
+  .legend .zone{flex:none;position:relative;display:inline-block;vertical-align:middle;margin-right:8px;width:26px;height:12px;border-block:2px solid var(--purple);background:color-mix(in srgb,var(--purple) 7%,var(--bg))}
   .legend .zone::after{content:'';position:absolute;left:60%;top:0;bottom:0;width:2px;background:var(--purple)}
-  .legend svg{width:14px;height:14px;vertical-align:middle;margin-right:8px;fill:var(--ink)}
+  .legend svg{flex:none;width:14px;height:14px;vertical-align:middle;margin-right:8px;fill:var(--ink)}
   #fallback{display:none;position:fixed;inset:0;z-index:0;background:var(--bg)}
 
   /* the Gitar reviewer at the throat doubles as a lens button that opens the review-coverage schema */
@@ -225,6 +231,7 @@
 </main>
 
 <div class="legend" aria-label="Legend">
+  <b>Legend</b>
   <div class="grp">
     <span><i class="sm"></i><i class="lg"></i>PR size</span>
     <span><span class="risk"><b></b><b></b><b></b></span>Risk</span>
@@ -233,10 +240,10 @@
     <span><svg viewBox="0 0 24 24" data-glyph="skull"></svg>Bad PR, rejected in review</span>
     <span><svg viewBox="0 0 16 16"><circle cx="8" cy="4.5" r="2.6"/><path d="M2 14a6 6 0 0 1 12 0z"/></svg>Human reviewer</span>
   </div>
-  <div class="grp gitar">
+  <div class="grp gitar"><div>
     <span><span class="zone"></span>Gitar in the CI</span>
-    <span><span class="chan"></span>Fully automated by Gitar: reviewed, fixed, approved and merged</span>
-  </div>
+    <span><span class="chan"></span>Fully automated by Gitar</span>
+  </div></div>
 </div>
 
 <dialog id="lens" aria-labelledby="lens-title" tabindex="-1">
@@ -777,7 +784,7 @@ if (renderer) {
   function frameGoal() {
     const W = innerWidth, H = innerHeight, cp = document.querySelector('.chapter.active .copy');
     const [top, bottom] = W > 760
-      ? [(cp ? cp.offsetTop + cp.offsetHeight : 0) + 24, H - 76]
+      ? [(cp ? cp.offsetTop + cp.offsetHeight : 0) + 24, H - 40]
       : [70, cp ? cp.offsetTop + 48 : H * 0.55];
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), free = Math.max(bottom - top, 120);
     let d = 1.08 * (fitHi - fitLo) * H / (2 * tan * free);
