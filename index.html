@@ -15,7 +15,8 @@
   html,body{height:100%;overflow:hidden}
   body{margin:0;background:var(--bg);color:var(--ink);font:var(--text-body)}
   #stage{position:fixed;inset:0;z-index:0}
-  #stage canvas{display:block;width:100%;height:100%}
+  #stage canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+  #stage canvas:active{cursor:grabbing}
   #labels{position:fixed;inset:0;z-index:1;pointer-events:none}
   .node-label{position:absolute;transform:translate(-50%,0);font:var(--text-kicker);font-size:clamp(13px,1.1vw,16px);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
   .node-label.purple{color:var(--purple)}
@@ -27,6 +28,9 @@
   nav.top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:var(--space-6) var(--space-12)}
   nav.top img{height:30px;display:block}
   .rail{font:var(--text-kicker);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .nav-r{display:flex;align-items:center;gap:var(--space-4)}
+  .view-reset{margin:0;padding:var(--space-2) var(--space-4);font-size:11px;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+  body.moved .view-reset{opacity:1;visibility:visible}
 
 
   .chapter{position:fixed;inset:0;z-index:2;display:flex;align-items:flex-start;padding:84px var(--space-12) var(--space-12);visibility:hidden;pointer-events:none;transition:visibility 0s .4s}
@@ -170,6 +174,7 @@
   @media (max-width:760px){
     .chapter{align-items:flex-end;padding:96px var(--space-6) var(--space-6)}
     nav.top{padding:var(--space-4) var(--space-6)}
+    nav.top .rail{display:none}
     .legend{display:none}
     .copy{background:linear-gradient(to top,var(--bg) 70%,transparent);padding-top:var(--space-12);margin:0 calc(-1*var(--space-6));padding-left:var(--space-6);padding-right:var(--space-6)}
   }
@@ -179,13 +184,14 @@
   body.present nav.top .rail,body.present .legend{opacity:0}
 </style>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
 </head>
 <body>
 <nav class="top">
   <img src="design/gitar/assets/Logos/gitar-lockup-ink.svg" alt="Gitar">
-  <span class="rail">Press F for fullscreen · Space to switch</span>
+  <div class="nav-r"><span class="rail">Drag to orbit · Right-drag to pan · Scroll to zoom · F fullscreen · Space to switch</span>
+  <button class="cta ghost view-reset" type="button">Reset view</button></div>
 </nav>
 <div id="stage" aria-hidden="true"></div>
 <div id="labels"></div>
@@ -247,12 +253,14 @@
 
 <script type="module">
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const C = {
   bg: css('--bg') || '#faf6f0', ink: css('--ink') || '#2c0f31', purple: css('--purple') || '#6d2a78',
   green: css('--green') || '#25e37c', attention: css('--attention') || '#ea580c', muted: css('--muted') || '#6b5a6e',
-  surface: css('--surface') || '#fffdf9',
+  surface: css('--surface') || '#fffdf9', rule: css('--rule') || '#e2d9cb',
   low: css('--success') || '#25e37c', mid: css('--warning') || '#f59e0b', crit: css('--error') || '#ef4444'
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -407,16 +415,16 @@ document.querySelectorAll('[data-glyph]').forEach(el => {
 // assist: how much Gitar speeds up human review (it reviews and fixes every PR before a human sees it).
 // neck: 1 = human review is a narrow throat that holds each PR; 0 = a straight pipe where every PR flows at bypass speed.
 // speed: sim time per wall-clock second for this view (flow and review both scale with it).
-// bore: main pipe half-width at its open ends. tube: Gitar bypass tube half-width (gitar view keeps tube:main at 1:2).
-// pr: PR dot scale. The gitar scene is taller, so it is fitted ~1.2x smaller on screen; pr 1.2 keeps PRs the same
-// on-screen size against the (full-width) pipe as in today.
+// bore: main pipe radius at its open ends. tube: Gitar bypass tube radius (gitar view keeps tube:main at 1:2).
+// pr: PR scale. The gitar scene is taller, so the camera frames it from further away; pr 1.2 keeps PRs the same
+// on-screen size against the pipe as in today.
 const BEATS = {
-  today:       { speed: 0.85, inflow: 2.8, auto: 0,   autoMid: 0,   assist: 0, neck: 1, bore: 0.85, tube: 0.16, pr: 1,   camX: 0, camZ: 11,   drift: 0.4 },
-  gitar:       { speed: 0.5,  inflow: 2.8, auto: 0.9, autoMid: 1/3, assist: 1, neck: 0, bore: 0.6,  tube: 0.3,  pr: 1.2, camX: 0, camZ: 11.5, drift: 0.7 }
+  today:       { speed: 0.85, inflow: 2.8, auto: 0,   autoMid: 0,   assist: 0, neck: 1, bore: 0.85, tube: 0.16, pr: 1 },
+  gitar:       { speed: 0.5,  inflow: 2.8, auto: 0.9, autoMid: 1/3, assist: 1, neck: 0, bore: 0.6,  tube: 0.3,  pr: 1.2 }
 };
 const live = structuredClone(BEATS.today);
 
-// ---- scene: a pipe. Agents pour PRs in on the left, human review is the throat, shipped PRs leave on the right ----
+// ---- scene: a glass pipe. Agents pour PRs in on the left, human review is the throat, shipped PRs leave on the right ----
 const stage = document.getElementById('stage');
 let renderer;
 try {
@@ -430,19 +438,38 @@ if (renderer) {
   stage.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(C.bg);
+  scene.fog = new THREE.Fog(C.bg, 14, 34);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  pmrem.dispose();
+  scene.add(new THREE.HemisphereLight(0xffffff, C.bg, 0.7));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(-3, 6, 5); scene.add(sun);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+
+  // mouse: drag to orbit, right-drag (or shift-drag) to pan, wheel to zoom towards the pointer.
+  // Until the viewer moves the camera it frames the scene by itself; Reset view (or R, or a slide change) hands it back.
+  const controls = new OrbitControls(camera, renderer.domElement);
+  Object.assign(controls, { enableDamping: !reduceMotion, dampingFactor: 0.08, zoomToCursor: true, zoomSpeed: 0.8, rotateSpeed: 0.7,
+    screenSpacePanning: true, minDistance: 2.5, maxDistance: 40, maxPolarAngle: Math.PI * 0.9 });
+  let userView = false;
+  const setUserView = on => { userView = on; document.body.classList.toggle('moved', on); };
+  let dragging = false;   // a click alone fires start/end without moving the camera; only a real move hands it over
+  controls.addEventListener('start', () => dragging = true);
+  controls.addEventListener('end', () => dragging = false);
+  controls.addEventListener('change', () => { if (dragging) setUserView(true); });
+  document.querySelector('.view-reset').addEventListener('click', () => setUserView(false));
+  addEventListener('keydown', e => { if (!lensDlg.open && (e.key === 'r' || e.key === 'R')) setUserView(false); });
 
   let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const world = new THREE.Group(); scene.add(world);
 
   const X0 = -3.6, X1 = 3.6;
   const smooth = THREE.MathUtils.smoothstep;
-  // pipe half-width: wide, narrow throat, wide; a straight pipe when there is no neck
+  // pipe radius: wide, narrow throat, wide; a straight pipe when there is no neck
   const halfW = x => live.bore - (live.bore - 0.3) * live.neck * (1 - smooth(Math.abs(x), 0.4, 2.0));
   const laneY = (x, o) => o * (halfW(x) - 0.1);
-  // Gitar bypass: a tube of half-width live.tube whose centre rises from just inside the main pipe's top wall to
+  // Gitar bypass: a tube of radius live.tube whose centre rises from just inside the main pipe's top wall to
   // tubePeak(), high enough to clear the reviewers above the throat
-  const TUBE_WALL = 0.03;
   const rise = (x, a, b) => smooth(x, -b, -a) * (1 - smooth(x, a, b));
   const reviewerY = () => halfW(0.55) + 0.34;   // reviewers sit just outside the pipe wall at the throat
   const tubePeak = () => Math.max(1.5, reviewerY() + 0.45 + 1.3 * live.assist);   // the Gitar view leaves room for the lens button
@@ -451,87 +478,95 @@ if (renderer) {
   const colInk = new THREE.Color(C.ink), colPurple = new THREE.Color(C.purple);
   const colRisk = [C.low, C.mid, C.crit].map(c => new THREE.Color(c));   // risk 0 low, 1 medium, 2 critical
 
-  const pipe = new THREE.Group(); world.add(pipe);   // pipe and bypass meshes, rebuilt by buildPipe on a beat change
-  const band = (lo, hi, keep, z, mat, a = X0, b = X1) => {   // a strip between lo(x) and hi(x) over [a, b] where keep(x)
-    const v = [];
-    for (let x = a; x < b - 1e-6; x += 0.02) {
-      const x2 = Math.min(x + 0.02, b); if (!keep(x) || !keep(x2)) continue;
-      v.push(x, lo(x), z, x2, lo(x2), z, x2, hi(x2), z,  x, lo(x), z, x2, hi(x2), z, x, hi(x), z);
-    }
-    mat.side = THREE.DoubleSide;   // lo may sit above hi (lower walls), which flips the winding
-    pipe.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), mat));
-  };
-  const all = () => true;
+  const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0, envMapIntensity: 0.6, ...o });
+  // glass: see-through face-on, tinted towards its silhouette (a fresnel rim), so a tube reads as a tube on paper
+  const glass = (color, base, edge) => new THREE.ShaderMaterial({
+    uniforms: { c: { value: new THREE.Color(color) }, base: { value: base }, edge: { value: edge } },
+    vertexShader: 'varying vec3 n, vd; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; vd = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 c; uniform float base, edge; varying vec3 n, vd;\nvoid main() { float f = pow(1. - abs(dot(normalize(n), normalize(vd))), 2.5); gl_FragColor = vec4(c, base + edge * f);\n#include <colorspace_fragment>\n}',
+    transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const flat = (color, o) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...o });
 
-  // main pipe: a faintly ink-tinted bore inside solid ink walls, a fainter inner contour for the tube's
-  // curvature, and a flanged collar at each open end
-  const PIPE_WALL = 0.045, pw = PIPE_WALL / 2;
-  const boreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(colInk, 0.05) });
-  const contourMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(colInk, 0.3) });
-  const wallMat = new THREE.MeshBasicMaterial({ color: C.ink });
-  const chanFillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(new THREE.Color(C.purple), 0.1), transparent: true, opacity: 0 });
-  const chanWallMat = new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 });
+  // main pipe: clear glass with ink ribs along it and a flanged collar at each open end
+  // the sim's x runs X0..X1; on wide screens the scene is stretched along x (SX) to fill the width. The pipe group is
+  // scaled; everything round (PRs, people, rings) is placed at x * SX instead, so it stays round
+  let SX = 1;
+  const pipe = new THREE.Group(); world.add(pipe);   // rebuilt by buildPipe on a beat change
   const ZONE_A = -0.95, ZONE_B = 0.95;
-  const zoneFillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.bg).lerp(colPurple, 0.07) });
-  const zoneWallMat = new THREE.MeshBasicMaterial({ color: C.purple });
-  const zoneGateMat = new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0.45 });
+  // the main pipe stays light (faint glass, ribs half-way between ink and paper) so Gitar's purple parts stand out
+  const glassMat = glass(C.ink, 0.012, 0.22);
+  const wallMat = std(new THREE.Color(C.bg).lerp(colInk, 0.45), { roughness: 0.35 });
+  const zoneGlassMat = glass(C.purple, 0.1, 0.75);
+  const zoneMat = std(C.purple, { roughness: 0.35 });
+  const chanGlassMat = glass(C.purple, 0.08, 0.75);
+  // a lathe turns about y; turned a quarter about z, its axis runs along the pipe (x)
+  const lathe = (r, a, b, mat) => {
+    const n = Math.round((b - a) / 0.03), pts = [];
+    for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; pts.push(new THREE.Vector2(r(x), x)); }
+    const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 72), mat); m.rotation.z = -Math.PI / 2; return m;
+  };
+  const rib = (r, tube, mat) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 12, 72), mat); m.userData.rib = true; return m; };
+  const ribAt = (x, r, tube, mat) => { const m = rib(r, tube, mat); m.position.x = x; m.rotation.y = Math.PI / 2; return m; };
   function buildPipe() {
-  pipe.children.forEach(m => m.geometry.dispose()); pipe.clear();
-  band(x => -halfW(x), x => halfW(x), all, -0.04, boreMat);
-  [1, -1].forEach(s => {
-    const at = d => x => s * (halfW(x) - d);
-    band(at(0.075), at(0.065), all, -0.035, contourMat);
-    band(at(pw), at(-pw), all, -0.02, wallMat);
-    [[X0, X0 + 0.07], [X1 - 0.07, X1]].forEach(([a, b]) => band(at(pw), at(-0.11), all, -0.02, wallMat, a, b));
-  });
-
-  // Gitar bypass tube (appears with `auto`): a purple-tinted bore between two solid purple walls. Only the part
-  // outside the main pipe is drawn; its opaque bore covers the main wall at the mouth, so it branches off like a tee.
-  const tubeTop = x => tubeC(x) + live.tube, tubeBot = x => tubeC(x) - live.tube, ht = TUBE_WALL / 2;
-  band(x => Math.max(tubeBot(x), halfW(x) - pw), tubeTop, x => tubeTop(x) > halfW(x), -0.015, chanFillMat);
-  band(x => tubeTop(x) - ht, x => tubeTop(x) + ht, x => Math.abs(x) < 3.2, -0.01, chanWallMat);
-  band(x => tubeBot(x) - ht, x => tubeBot(x) + ht, x => tubeBot(x) > halfW(x) - ht, -0.01, chanWallMat);
-
-  // Gitar zone (appears with `assist`): the middle of the pipe turns Gitar's, with a purple-tinted bore, purple
-  // walls and a gate line at each end
-  if (live.assist) {
-    band(x => -halfW(x) + pw, x => halfW(x) - pw, all, -0.038, zoneFillMat, ZONE_A, ZONE_B);
-    [1, -1].forEach(s => band(x => s * (halfW(x) - pw), x => s * (halfW(x) + pw), all, -0.018, zoneWallMat, ZONE_A, ZONE_B));
-    [ZONE_A, ZONE_B].forEach(x => {
-      const h = 2 * (halfW(x) - pw), gate = new THREE.Mesh(new THREE.PlaneGeometry(0.018, h), zoneGateMat);
-      gate.position.set(x, 0, -0.03); pipe.add(gate);
-    });
+    pipe.children.filter(m => m !== beam).forEach(m => { m.geometry.dispose(); pipe.remove(m); });
+    pipe.add(lathe(halfW, X0, X1, glassMat));
+    for (let i = 1; i < 12; i++) {
+      const x = X0 + (X1 - X0) * i / 12, zone = live.assist && x > ZONE_A && x < ZONE_B;
+      pipe.add(ribAt(x, halfW(x), 0.011, zone ? zoneMat : wallMat));
+    }
+    [X0, X1].forEach(x => pipe.add(ribAt(x, halfW(x) + 0.02, 0.045, wallMat)));
+    // Gitar zone (with `assist`): the middle of the pipe turns Gitar's, purple glass with a purple gate ring at each end
+    if (live.assist) {
+      pipe.add(lathe(x => halfW(x) + 0.006, ZONE_A, ZONE_B, zoneGlassMat));
+      [ZONE_A, ZONE_B].forEach(x => pipe.add(ribAt(x, halfW(x) + 0.01, 0.026, zoneMat)));
+    }
+    // Gitar bypass (with `auto`): a purple glass tube that branches off the main pipe's top and rejoins it, ribbed
+    // only where it runs outside the main pipe
+    if (live.auto) {
+      const pts = [];
+      for (let i = 0; i <= 120; i++) { const x = -3.3 + 6.6 * i / 120; pts.push(new THREE.Vector3(x, tubeC(x), 0)); }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      pipe.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 240, live.tube, 40), chanGlassMat));
+      for (let i = 1; i < 14; i++) {
+        const u = i / 14, p = curve.getPointAt(u);
+        if (p.y - live.tube < halfW(p.x)) continue;
+        const r = rib(live.tube, 0.009, zoneMat); r.position.copy(p); r.lookAt(p.clone().add(curve.getTangentAt(u))); pipe.add(r);
+      }
+    }
   }
-  }
 
-  // human reviewers around the throat, drawn as people (head + shoulders) in solid ink
-  const personMat = new THREE.MeshBasicMaterial({ color: C.ink });
-  const headGeo = new THREE.CircleGeometry(0.09, 24), shouldersGeo = new THREE.CircleGeometry(0.2, 32, 0, Math.PI);
+  // human reviewers around the throat: a head over rounded shoulders, in ink
+  const personMat = std(C.ink, { roughness: 0.55 });
+  const headGeo = new THREE.SphereGeometry(0.09, 32, 16), shouldersGeo = new THREE.SphereGeometry(0.2, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2);
   const persons = [];
   [[-0.55, 1], [0.55, 1], [-0.55, -1], [0.55, -1]].forEach(([x, side]) => {
-    const g = new THREE.Group(); g.position.set(x, 0, 0.01); g.userData.side = side;
+    const g = new THREE.Group(); g.userData = { x, side };
     const head = new THREE.Mesh(headGeo, personMat), shoulders = new THREE.Mesh(shouldersGeo, personMat);
-    head.position.y = 0.12; shoulders.position.y = -0.17;
+    head.position.y = 0.12; shoulders.position.y = -0.17; shoulders.scale.z = 0.6;
     g.add(head, shoulders); world.add(g); persons.push(g);
   });
 
-  // PRs: one instanced dot each; size = lines of code, fill = risk
+  // floor: a faint grid under the scene that fades into the paper, so the scene keeps its bearings when orbited
+  const grid = new THREE.GridHelper(80, 40, C.rule, C.rule);
+  grid.material.transparent = true; grid.material.opacity = 0.8; scene.add(grid);
+
+  // PRs: a risk-coloured sphere each (size = lines of code), ringed by a bold border that faces the camera: ink, or
+  // purple once Gitar takes it
   const MAX = 160;
-  // each PR is a risk-coloured fill inside a bold border: ink, or purple once Gitar takes it
-  const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.044, 24), new THREE.MeshBasicMaterial(), MAX);
-  const borders = new THREE.InstancedMesh(new THREE.RingGeometry(0.042, 0.075, 32), new THREE.MeshBasicMaterial(), MAX);
+  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.046, 24, 16), std(0xffffff, { roughness: 0.3, envMapIntensity: 0.9 }), MAX);
+  const borders = new THREE.InstancedMesh(new THREE.RingGeometry(0.046, 0.072, 40), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), MAX);
   dots.frustumCulled = borders.frustumCulled = false;
   for (let i = 0; i < MAX; i++) { dots.setColorAt(i, colInk); borders.setColorAt(i, colInk); }
   world.add(dots, borders);
-  // buggy, insecure and bad PRs are drawn as a bug, an open lock or a skull instead of a dot, tinted like the border (ink, or Gitar purple)
+  // buggy, insecure and bad PRs are drawn as a bug, an open lock or a skull instead, facing the camera, tinted like the border
   function glyphMesh(g) {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const x = c.getContext('2d'); x.scale(128 / 24, 128 / 24);
     x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = g.w || 1.7; x.lineCap = 'round';
     g.fill.forEach(d => x.fill(new Path2D(d), 'evenodd'));
     if (g.stroke) x.stroke(new Path2D(g.stroke));
-    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map, alphaTest: 0.5 }), MAX);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }), MAX);
     m.frustumCulled = false; for (let i = 0; i < MAX; i++) m.setColorAt(i, colInk);
     world.add(m); return m;
   }
@@ -539,42 +574,41 @@ if (renderer) {
 
   // a rejected PR disintegrates: its skull shrinks away while debris bursts off it (own RNG, so the sim stays seeded)
   const DEBRIS = 240;
-  const debris = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.03, 0.03), new THREE.MeshBasicMaterial(), DEBRIS);
+  const debris = new THREE.InstancedMesh(new THREE.BoxGeometry(0.026, 0.026, 0.026), std(0xffffff), DEBRIS);
   debris.frustumCulled = false; for (let i = 0; i < DEBRIS; i++) debris.setColorAt(i, colInk); world.add(debris);
   let bits = [], fxSeed = 11; const frand = () => (fxSeed = (fxSeed * 16807) % 2147483647) / 2147483647;
-  const shatter = (x, y, s, col) => {
+  const shatter = (x, y, z, s, col) => {
     if (reduceMotion) return;
     for (let j = 0; j < 20; j++) {
       if (bits.length >= DEBRIS) bits.shift();
-      const a = frand() * Math.PI * 2, sp = 0.2 + frand() * 0.6;
-      bits.push({ x: x + (frand() - .5) * 0.14 * s, y: y + (frand() - .5) * 0.14 * s, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      const a = frand() * Math.PI * 2, e = (frand() - 0.5) * Math.PI, sp = 0.2 + frand() * 0.6;
+      bits.push({ x, y, z, vx: Math.cos(a) * Math.cos(e) * sp, vy: Math.sin(a) * Math.cos(e) * sp, vz: Math.sin(e) * sp,
         life: 0, dur: 0.45 + frand() * 0.5, r: frand() * 3, col });
     }
   };
 
-  // Gitar zone scan: a purple beam with a fading trail sweeps the zone left to right every SCAN_P sim seconds.
+  // Gitar zone scan: a purple disc with a fading trail sweeps the zone left to right every SCAN_P sim seconds.
   // Each human-bound PR it crosses is scanned: its border turns purple and a ring ripples off it.
   const SCAN_P = 1.2;
-  const beam = new THREE.Group(); beam.visible = false; world.add(beam);
-  beam.add(new THREE.Mesh(new THREE.PlaneGeometry(0.022, 1), new THREE.MeshBasicMaterial({ color: C.purple })));
-  for (let j = 1; j <= 6; j++) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1), new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0.2 * (1 - j / 7) }));
-    m.position.set(-0.05 * j + 0.014, 0, -0.001); beam.add(m);
+  const discGeo = new THREE.CircleGeometry(1, 64);
+  const beam = new THREE.Group(); beam.visible = false; pipe.add(beam);
+  for (let j = 0; j <= 6; j++) {
+    const m = new THREE.Mesh(discGeo, flat(C.purple, { opacity: j ? 0.16 * (1 - j / 7) : 0.42 }));
+    m.rotation.y = Math.PI / 2; m.position.x = -0.05 * j; beam.add(m);
   }
-  beam.position.z = 0.02;
   const ripples = Array.from({ length: 16 }, () => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.082, 32), new THREE.MeshBasicMaterial({ color: C.purple, transparent: true, opacity: 0 }));
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.082, 32), flat(C.purple, { opacity: 0 }));
     m.userData.life = 1; world.add(m); return m;
   });
-  const ripple = (x, y, s, col) => {
+  const ripple = (x, y, z, s, col) => {
     const m = ripples.find(r => r.userData.life >= 1); if (!m) return;
-    m.material.color.copy(col); m.position.set(x, y, 0.025); m.userData.life = 0; m.userData.s = s;
+    m.material.color.copy(col); m.position.set(x, y, z); m.userData.life = 0; m.userData.s = s;
   };
   let beamX = ZONE_A;
 
-  // ambient drift: faint ink specks
-  const N = 120, pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { pos[i*3] = (rand() - .5) * 18; pos[i*3+1] = (rand() - .5) * 9; pos[i*3+2] = -2 - rand() * 4; }
+  // ambient drift: faint specks around the scene
+  const N = 220, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { pos[i*3] = (rand() - .5) * 20; pos[i*3+1] = (rand() - .5) * 10; pos[i*3+2] = (rand() - .5) * 14; }
   const specks = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)),
     new THREE.PointsMaterial({ color: C.muted, size: 0.04, transparent: true, opacity: 0.35 }));
   scene.add(specks);
@@ -632,15 +666,15 @@ if (renderer) {
   const warm = sec => { for (let i = 0; i < sec / 0.05; i++) step(0.05); };
   // on a mode switch, every dot goes straight to where that mode's steady flow puts it: snap `live` to the
   // beat and replay the sim from empty for long enough to fill the pipe
-  const jumpTo = b => { Object.assign(live, BEATS[b]); buildPipe(); layout(); P = []; acc = 0; missN = { bug: 0, sec: 0 }; warm(15);
+  const jumpTo = b => { Object.assign(live, BEATS[b]); buildPipe(); layout(); P = []; acc = 0; missN = { bug: 0, sec: 0 }; warm(15); setUserView(false);
     P.forEach(p => { p.fx = null; p.m = +flawed(p); }); bits = []; };
 
   // HTML labels (text never goes in WebGL)
   const labelsEl = document.getElementById('labels');
   const LABELS = [
-    { x: -2.4, y: -0.98, text: 'Coding agents' },
+    { x: -2.9, y: -0.98, text: 'Coding agents' },
     { x: 0,    y: -0.98, text: 'Human review', review: true },
-    { x: 2.3,  y: -0.98, text: 'Shipped' },
+    { x: 2.8,  y: -0.98, text: 'Shipped' },
     { x: 0,    y: 1.76,  tube: true, text: 'Gitar reviews, fixes, approves and merges', purple: true, cls: 'above', vis: () => live.auto },
     { x: 0,    y: -0.98, review: true, text: '+ Gitar accelerates and improves the review quality', purple: true, cls: 'under', vis: () => live.assist },
     // Gitar's station: a labelled pill with a lens badge in the gap between the main pipe and the bypass tube, over
@@ -650,7 +684,6 @@ if (renderer) {
   LABELS.forEach(l => {
     if (l.logo) {
       l.el = document.createElement('button'); l.el.type = 'button'; l.el.className = 'node-logo lens-btn'; l.el.tabIndex = -1;
-      
       l.el.innerHTML = '<img src="design/gitar/assets/Logos/gitar-icon-purple.svg" alt=""><span>See what Gitar checks</span><svg class="lens-badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><g class="glass"><circle cx="10.5" cy="10.5" r="4.5"/><path d="M14 14l4 4"/></g></svg>';
       l.el.addEventListener('click', openLens);
     }
@@ -658,7 +691,8 @@ if (renderer) {
     if (l.vis) l.el.style.opacity = 0; labelsEl.appendChild(l.el);
   });
   const shippedEl = LABELS[2].el;
-  // place what hangs off the pipe's shape for the current beat: reviewers outside the throat walls, the review labels under the bottom two, the bypass label over the tube
+  // place what hangs off the pipe's shape for the current beat: reviewers outside the throat walls, the review labels
+  // under the bottom two, the bypass label over the tube, the floor under everything
   function layout() {
     const ry = reviewerY();
     persons.forEach(g => g.position.y = g.userData.side * ry);
@@ -668,6 +702,7 @@ if (renderer) {
       if (l.gap) l.y = (ry + 0.21 + tubePeak() - live.tube) / 2;   // midway between the top reviewers' heads and the tube
     });
     fitLo = -(ry + 0.33) - 0.97; fitHi = tubePeak() + live.tube + 0.59;   // vertical extent incl. labels
+    grid.position.y = -(ry + 0.55);
   }
   let fitLo = -1.95, fitHi = 2.25;
 
@@ -687,13 +722,42 @@ if (renderer) {
   }
   addEventListener('resize', resize); resize();
 
-  const v = new THREE.Vector3(), dummy = new THREE.Object3D(), tmp = new THREE.Color();
+  // default framing: the camera looks at the scene's middle from a little left of and above front, far enough back to
+  // fit the pipe and its labels into the free part of the screen (under the copy when wide, above it on phones); a
+  // view offset slides the projection so that middle lands in the centre of that free part
+  const CAM_DIR = new THREE.Vector3(-0.3, 0.3, 1).normalize();
+  const camGoal = new THREE.Vector3(), targetGoal = new THREE.Vector3();
+  let offY = 0;
+  function frameGoal() {
+    const W = innerWidth, H = innerHeight, cp = document.querySelector('.chapter.active .copy');
+    const [top, bottom] = W > 760
+      ? [(cp ? cp.offsetTop + cp.offsetHeight : 0) + 24, H - 76]
+      : [70, cp ? cp.offsetTop + 48 : H * 0.55];
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), free = Math.max(bottom - top, 120);
+    let d = 1.08 * (fitHi - fitLo) * H / (2 * tan * free);
+    const ppu = H / (2 * tan * d);
+    SX = THREE.MathUtils.clamp(0.85 * (W - 96) / (7.9 * ppu), 1, 3.2);   // 0.85: the near end looms larger in perspective
+    if (SX === 1) d = Math.max(d, 1.08 * 7.9 * H / (2 * tan * Math.max(W - 96, 200)));
+    pipe.scale.x = SX; persons.forEach(g => g.position.x = g.userData.x * SX);
+    pipe.children.forEach(m => { if (m.userData.rib) m.scale.z = 1 / SX; });   // a rib's axis (local z) runs along x: keep hoops round, not flat discs
+    targetGoal.set(0, (fitHi + fitLo) / 2, 0); camGoal.copy(CAM_DIR).multiplyScalar(d).add(targetGoal);
+    return H / 2 - (top + bottom) / 2;
+  }
+
+  const v = new THREE.Vector3(), up = new THREE.Vector3(), dummy = new THREE.Object3D(), tmp = new THREE.Color();
   const ease = (a, b, t) => a + (b - a) * t;
   const clock = new THREE.Clock();
   let running = true, first = true, warmedFor = null, simT = 0;
-  const fit = { sx: null, sy: 1, y: 0 };
-  let sqx = 1;
   document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) loop(); });
+  // a PR's place in the round pipe: its lane sets the height, a fixed pseudo-random depth spreads the lanes over the
+  // pipe's cross-section, and the depth closes in to the tube's axis as it takes the bypass
+  const prZ = (p, b) => Math.sin(p.off * 7919.3) * Math.sqrt(1 - p.off * p.off) * (halfW(p.x) - 0.1) * (1 - b * rise(p.x, 2.8, 3.45));
+  const toScreen = (el, vec) => {
+    v.copy(vec).project(camera);
+    el.style.visibility = v.z < 1 ? '' : 'hidden';
+    el.style.left = ((v.x * .5 + .5) * innerWidth) + 'px';
+    el.style.top = ((-v.y * .5 + .5) * innerHeight) + 'px';
+  };
 
   function frame() {
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -701,45 +765,33 @@ if (renderer) {
     if (warmedFor !== beat) { jumpTo(beat); warmedFor = beat; } else if (!reduceMotion) step(dt * live.speed);
     const t = simT += dt * live.speed;
 
-    const wide = innerWidth > 760;
-    const aspect = innerWidth / innerHeight;
-    if (wide) {
-      // fill the space under the copy: fit the pipe (x ±3.8, y fitLo..fitHi incl. labels) into it
-      const cp = document.querySelector('.chapter.active .copy');
-      const ppu = innerHeight / (2 * live.camZ * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-      const top = (cp ? cp.offsetTop + cp.offsetHeight : 0) + 24, bottom = innerHeight - 76;
-      // height sets the scale; width is filled by stretching x, and children counter-scale so dots and people stay round
-      const sy = Math.min((bottom - top) / ((fitHi - fitLo) * ppu), 2.2);
-      const sx = Math.max(sy, (innerWidth - 96) / (7.9 * ppu));
-      const py = -((top + bottom) / 2 - innerHeight / 2) / ppu - (fitHi + fitLo) / 2 * sy;
-      if (fit.sx == null || reduceMotion) { fit.sx = sx; fit.sy = sy; fit.y = py; } else { fit.sx = ease(fit.sx, sx, k); fit.sy = ease(fit.sy, sy, k); fit.y = ease(fit.y, py, k); }
-      world.scale.set(fit.sx, fit.sy, 1); world.position.set(0, fit.y, 0);
-      sqx = fit.sy / fit.sx;
-    } else {
-      world.scale.setScalar(THREE.MathUtils.clamp(5.1 * aspect / (fitHi - fitLo), 0.4, 1));
-      world.position.set(0, 2.2, 0); sqx = 1;
-    }
-    world.rotation.y = reduceMotion ? 0 : Math.sin(t * 0.3) * 0.06 * live.drift;
-    camera.position.set(live.camX, 0, live.camZ + (wide ? 0 : 3));
-    camera.lookAt(live.camX, 0, 0);
-    persons.forEach(g => g.scale.x = sqx);
+    // camera: ease to the default framing unless the viewer has taken over
+    const oy = frameGoal();
+    if (first) { offY = oy; camera.position.copy(camGoal); controls.target.copy(targetGoal); }
+    offY = ease(offY, oy, k);
+    camera.setViewOffset(innerWidth, innerHeight, 0, offY, innerWidth, innerHeight);
+    if (!userView) { camera.position.lerp(camGoal, k * 0.7); controls.target.lerp(targetGoal, k * 0.7); }
+    controls.update();
+    scene.fog.near = camera.position.distanceTo(controls.target) * 0.9; scene.fog.far = scene.fog.near * 2.4;
     world.updateMatrixWorld(true);
+    const q = camera.quaternion;
 
     // PRs
     let rev = null;
     const prevBeam = beamX;
     beam.visible = !!live.assist && !reduceMotion;
     beamX = ZONE_A + (ZONE_B - ZONE_A) * ((t / SCAN_P) % 1);
-    beam.position.x = beamX; beam.scale.set(sqx, 2 * (halfW(beamX) - pw), 1);
-    beam.children.forEach(m => m.visible = beamX + (m.position.x - 0.025) * sqx > ZONE_A);   // trail stays inside the zone
+    const br = halfW(beamX) - 0.012;
+    beam.position.x = beamX; beam.scale.set(1, br, br);
+    beam.children.forEach(m => m.visible = beamX + m.position.x > ZONE_A);   // trail stays inside the zone
     P.forEach((p, i) => {
-      const y = ease(laneY(p.x, p.off), bypassY(p.x, p.off), smooth(p.b, 0, 1));
+      const b = smooth(p.b, 0, 1), y = ease(laneY(p.x, p.off), bypassY(p.x, p.off), b), z = prZ(p, b), px = p.x * SX;
       // the beam scans a PR as it sweeps past it (the beam outruns every PR, so it crosses each from behind)
       const fresh = live.assist && !p.auto && !p.scanned && p.x > ZONE_A && beamX > prevBeam && p.x <= beamX && p.x > prevBeam - 0.05;
-      if (fresh) { const was = p.kind; gitarScan(p); if (was === 'ok') ripple(p.x, y, p.size * live.pr, colPurple); }
+      if (fresh) { const was = p.kind; gitarScan(p); if (was === 'ok') ripple(px, y, z, p.size * live.pr, colPurple); }
       const by = live.assist ? colPurple : colInk;   // who reviewed it: Gitar, or a human
-      if (p.fx === 'fix') ripple(p.x, y, p.size * live.pr, by);
-      if (p.fx === 'kill') shatter(p.x, y, p.size * live.pr, by);
+      if (p.fx === 'fix') ripple(px, y, z, p.size * live.pr, by);
+      if (p.fx === 'kill') shatter(px, y, z, p.size * live.pr, by);
       p.fx = null;
       p.m = reduceMotion ? +flawed(p) : ease(p.m, +flawed(p), Math.min(1, k * 2.5));   // a fixed bug or lock morphs into a dot
       p.sc = reduceMotion || !live.assist ? +!!p.scanned : ease(p.sc || 0, +!!p.scanned, k * 2);
@@ -752,44 +804,40 @@ if (renderer) {
       const reviewing = !!live.neck && !p.auto && !p.passed && p.x >= -1e-3;   // only the throat holds PRs for review
       p.amp = reduceMotion ? 0 : ease(p.amp || 0, reviewing ? 1 : 0, k);
       const s = p.size * live.pr * (1 + 0.35 * p.amp * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 1.1)));
-      if (reviewing && p.hold0) rev = { p, y, s };
-      // each PR gets its own depth layer (fill just above its border) so overlapping dots stack cleanly
-      const z = 0.03 + (MAX - i) * 0.001;
+      if (reviewing && p.hold0) rev = { p, x: px, y, z, s };
       const bad = p.kind === 'bad', dotS = bad ? 0 : s * (1 - p.m), gs = s * Math.max(1, 1.1 / p.size);   // glyphs stay legible on small PRs
-      const put = (mesh, sc, dz) => { dummy.position.set(p.x, y, z + dz); dummy.scale.set(sc * sqx + 1e-6, sc + 1e-6, 1); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); };
-      put(borders, dotS, 0); put(dots, dotS, 0.0005);
-      put(bugs, p.glyph === 'bug' ? gs * p.m : 0, 0.0007);
-      put(locks, p.glyph === 'sec' ? gs * p.m : 0, 0.0007);
-      put(skulls, bad ? gs * (1 - smooth(p.die || 0, 0, DIE)) : 0, 0.0007);
+      const put = (mesh, sc) => { dummy.position.set(px, y, z); dummy.quaternion.copy(q); dummy.scale.setScalar(sc + 1e-6); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); };
+      put(borders, dotS); put(dots, dotS);
+      put(bugs, p.glyph === 'bug' ? gs * p.m : 0);
+      put(locks, p.glyph === 'sec' ? gs * p.m : 0);
+      put(skulls, bad ? gs * (1 - smooth(p.die || 0, 0, DIE)) : 0);
     });
     ripples.forEach(m => {
       const u = m.userData; if (u.life >= 1) { m.material.opacity = 0; return; }
       u.life = Math.min(1, u.life + dt / 0.7);
-      const e = 1 - Math.pow(1 - u.life, 3), sc = u.s * (1 + 1.8 * e);
-      m.scale.set(sc * sqx, sc, 1); m.material.opacity = 0.8 * (1 - u.life);
+      const e = 1 - Math.pow(1 - u.life, 3);
+      m.quaternion.copy(q); m.scale.setScalar(u.s * (1 + 1.8 * e)); m.material.opacity = 0.8 * (1 - u.life);
     });
     dots.count = borders.count = bugs.count = locks.count = skulls.count = P.length;
     [dots, borders, bugs, locks, skulls].forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
     bits = bits.filter(b => (b.life += dt) < b.dur);
     bits.forEach((b, i) => {
-      b.x += b.vx * dt; b.y += b.vy * dt; b.vy -= 0.5 * dt;
-      const sc = 1 - b.life / b.dur;
-      dummy.position.set(b.x, b.y, 0.2); dummy.rotation.z = b.r + b.life * 4; dummy.scale.set(sc * sqx, sc, 1); dummy.updateMatrix();
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vy -= 0.5 * dt;
+      const a = b.r + b.life * 4;
+      dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(a, a * 1.3, a * 0.7); dummy.scale.setScalar(1 - b.life / b.dur); dummy.updateMatrix();
       debris.setMatrixAt(i, dummy.matrix); debris.setColorAt(i, b.col);
     });
-    dummy.rotation.z = 0;
     debris.count = bits.length; debris.instanceMatrix.needsUpdate = true; if (debris.instanceColor) debris.instanceColor.needsUpdate = true;
-    chanFillMat.opacity = chanWallMat.opacity = Math.min(1, live.auto * 3);
 
-    // review clock
+    // review clock, just right of the PR's border on screen
     clockEl.style.opacity = rev ? 1 : 0;
     if (rev) {
       const f = THREE.MathUtils.clamp(1 - rev.p.hold / rev.p.hold0, 0, 1);
       clockFill.setAttribute('stroke-dasharray', `${f * 100} 100`);
       clockHand.setAttribute('transform', `rotate(${f * 360} 22 10)`);
-      v.set(rev.p.x, rev.y + 0.075 * rev.s, 0).applyMatrix4(world.matrixWorld).project(camera); const edge = v.y;
-      v.set(rev.p.x, rev.y, 0).applyMatrix4(world.matrixWorld).project(camera);
-      const r = (edge - v.y) * innerHeight / 2;   // the dot's border radius in px
+      up.set(0, 0.072 * rev.s, 0).applyQuaternion(q).add(v.set(rev.x, rev.y, rev.z)).project(camera);
+      v.set(rev.x, rev.y, rev.z).project(camera);
+      const r = Math.hypot(up.x - v.x, up.y - v.y) * innerHeight / 2;   // the border's radius in px
       clockEl.style.left = ((v.x * .5 + .5) * innerWidth + r + 6) + 'px';
       clockEl.style.top = ((-v.y * .5 + .5) * innerHeight) + 'px';
     }
@@ -800,9 +848,7 @@ if (renderer) {
     LABELS.forEach(l => {
       if (l.vis) l.el.style.opacity = l.vis();
       if (l.logo) { const on = l.vis() > 0.5; l.el.style.pointerEvents = on ? 'auto' : 'none'; l.el.tabIndex = on ? 0 : -1; }
-      v.set(l.x, l.y, 0).applyMatrix4(world.matrixWorld).project(camera);
-      l.el.style.left = ((v.x * .5 + .5) * innerWidth) + 'px';
-      l.el.style.top = ((-v.y * .5 + .5) * innerHeight) + 'px';
+      toScreen(l.el, up.set(l.x * SX, l.y, 0));
     });
 
     renderer.render(scene, camera);
