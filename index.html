@@ -499,6 +499,10 @@ if (renderer) {
   const zoneGlassMat = glass(C.purple, 0.1, 0.75);
   const zoneMat = std(C.purple, { roughness: 0.35 });
   const chanGlassMat = glass(C.purple, 0.08, 0.75);
+  const jointMat = std(C.purple, { metalness: 0.55, roughness: 0.28, envMapIntensity: 1.3, side: THREE.DoubleSide });
+  const colGreen = new THREE.Color(C.green), ledOff = new THREE.Color(C.purple).lerp(new THREE.Color(C.bg), 0.35);   // an unlit light blends into its collar
+  const robot = new THREE.Group(); world.add(robot);
+  const tv = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
   // a lathe turns about y; turned a quarter about z, its axis runs along the pipe (x)
   const lathe = (r, a, b, mat) => {
     const n = Math.round((b - a) / 0.03), pts = [];
@@ -520,18 +524,34 @@ if (renderer) {
       pipe.add(lathe(x => halfW(x) + 0.006, ZONE_A, ZONE_B, zoneGlassMat));
       [ZONE_A, ZONE_B].forEach(x => pipe.add(ribAt(x, halfW(x) + 0.01, 0.026, zoneMat)));
     }
-    // Gitar bypass (with `auto`): a purple glass tube that branches off the main pipe's top and rejoins it, ribbed
-    // only where it runs outside the main pipe
-    if (live.auto) {
-      const pts = [];
-      for (let i = 0; i <= 120; i++) { const x = -3.3 + 6.6 * i / 120; pts.push(new THREE.Vector3(x, tubeC(x), 0)); }
-      const curve = new THREE.CatmullRomCurve3(pts);
-      pipe.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 240, live.tube, 40), chanGlassMat));
-      for (let i = 1; i < 14; i++) {
-        const u = i / 14, p = curve.getPointAt(u);
-        if (p.y - live.tube < halfW(p.x)) continue;
-        const r = rib(live.tube, 0.009, zoneMat); r.position.copy(p); r.lookAt(p.clone().add(curve.getTangentAt(u))); pipe.add(r);
-      }
+    robotSX = null;   // the bypass is rebuilt at the current stretch by buildRobot
+  }
+
+  // Gitar bypass (with `auto`): a robotised tube. Purple glass split into segments by metallic joint collars, each with a
+  // green status light, and a conveyor rail along its floor. It is built at the current x stretch (not scaled like
+  // `pipe`), so its cross-section and collars stay round on the bends; frameGoal rebuilds it when SX changes.
+  let robotSX = null;
+  function buildRobot() {
+    robotSX = SX;
+    robot.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (m.material.isMeshBasicMaterial) m.material.dispose(); } });
+    robot.clear();
+    if (!live.auto) return;
+    const pts = [];
+    for (let i = 0; i <= 160; i++) { const x = -3.3 + 6.6 * i / 160; pts.push(new THREE.Vector3(x * SX, tubeC(x), 0)); }
+    const curve = new THREE.CatmullRomCurve3(pts), r = live.tube;
+    robot.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 320, r, 40), chanGlassMat));
+    // the rail runs on the tube's floor: offset to the right of the direction of travel (below it on the flat run)
+    const rail = [];
+    for (let i = 0; i <= 160; i++) { const u = i / 160, t = curve.getTangentAt(u); rail.push(curve.getPointAt(u).add(tv.set(t.y, -t.x, 0).multiplyScalar(r * 0.8))); }
+    robot.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 320, 0.012, 8), jointMat));
+    const rr = r * 1.14, n = Math.max(8, Math.round(curve.getLength() / 1.4));
+    for (let i = 1; i < n; i++) {
+      const u = i / n, p = curve.getPointAt(u);
+      if (p.y - r < halfW(p.x / SX)) continue;   // only where the tube runs outside the main pipe
+      const j = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 0.1, 48, 1, true), jointMat);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 8), new THREE.MeshBasicMaterial({ color: ledOff }));
+      led.position.z = rr;   // the collar turns about z, so its local z still faces the viewer
+      j.add(led); j.position.copy(p); j.quaternion.setFromUnitVectors(Y_AXIS, curve.getTangentAt(u)); j.userData.u = u; robot.add(j);
     }
   }
 
@@ -739,6 +759,7 @@ if (renderer) {
     SX = THREE.MathUtils.clamp(0.85 * (W - 96) / (7.9 * ppu), 1, 3.2);   // 0.85: the near end looms larger in perspective
     if (SX === 1) d = Math.max(d, 1.08 * 7.9 * H / (2 * tan * Math.max(W - 96, 200)));
     pipe.scale.x = SX; persons.forEach(g => g.position.x = g.userData.x * SX);
+    if (robotSX === null || Math.abs(SX - robotSX) > 0.01) buildRobot();
     pipe.children.forEach(m => { if (m.userData.rib) m.scale.z = 1 / SX; });   // a rib's axis (local z) runs along x: keep hoops round, not flat discs
     targetGoal.set(0, (fitHi + fitLo) / 2, 0); camGoal.copy(CAM_DIR).multiplyScalar(d).add(targetGoal);
     return H / 2 - (top + bottom) / 2;
@@ -764,6 +785,12 @@ if (renderer) {
     const k = reduceMotion ? 1 : 1 - Math.pow(0.001, dt);
     if (warmedFor !== beat) { jumpTo(beat); warmedFor = beat; } else if (!reduceMotion) step(dt * live.speed);
     const t = simT += dt * live.speed;
+    // the bypass's status lights chase each other in the direction of flow: the tube is run by a machine
+    robot.children.forEach(j => {
+      if (j.userData.u === undefined) return;
+      const on = reduceMotion ? 1 : Math.pow(0.5 + 0.5 * Math.cos(2 * Math.PI * (t * 0.6 - j.userData.u * 3)), 6), led = j.children[0];
+      led.material.color.copy(ledOff).lerp(colGreen, on); led.scale.setScalar(1 + 0.45 * on);
+    });
 
     // camera: ease to the default framing unless the viewer has taken over
     const oy = frameGoal();

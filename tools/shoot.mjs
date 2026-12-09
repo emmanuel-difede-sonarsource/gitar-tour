@@ -1,7 +1,7 @@
 // usage: [W=390 H=844 MOBILE=1] node tools/shoot.mjs <url> <out-prefix>
 // Drives headless Chrome over CDP in real time (virtual-time screenshots hang on the page's endless render loop):
 // captures the default view, then after a left-drag orbit, a wheel zoom, a right-drag pan and Reset view.
-// The drags assume a wide viewport.
+// The drags assume a wide viewport. ORBIT=0 skips the orbit; ZOOM_AT=x,y sets where the wheel zooms.
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -36,10 +36,11 @@ await send('Page.navigate', { url });
 await sleep(9000);
 console.log('state', await evalJs(`JSON.stringify({w: innerWidth, scene: document.documentElement.dataset.scene, err: document.documentElement.dataset.sceneError || null, moved: document.body.classList.contains('moved')})`));
 await shot('default');
-await drag(1100, 650, 760, 560, 'left'); await sleep(1500);
+if (process.env.ORBIT !== '0') await drag(1100, 650, 760, 560, 'left'); await sleep(1500);
 console.log('after orbit, moved =', await evalJs(`document.body.classList.contains('moved')`));
 await shot('orbit');
-for (let i = 0; i < 6; i++) { await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 720, y: 600, deltaX: 0, deltaY: -120 }); await sleep(60); }
+const [zx, zy] = (process.env.ZOOM_AT || '720,600').split(',').map(Number);
+for (let i = 0; i < 6; i++) { await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: zx, y: zy, deltaX: 0, deltaY: -120 }); await sleep(60); }
 await sleep(1500); await shot('zoom');
 await drag(720, 600, 900, 520, 'right'); await sleep(1500); await shot('pan');
 await evalJs(`document.querySelector('.view-reset').click()`); await sleep(2500);
