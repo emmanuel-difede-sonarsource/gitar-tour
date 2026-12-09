@@ -260,7 +260,7 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 const C = {
   bg: css('--bg') || '#faf6f0', ink: css('--ink') || '#2c0f31', purple: css('--purple') || '#6d2a78',
   green: css('--green') || '#25e37c', attention: css('--attention') || '#ea580c', muted: css('--muted') || '#6b5a6e',
-  surface: css('--surface') || '#fffdf9', rule: css('--rule') || '#e2d9cb',
+  surface: css('--surface') || '#fffdf9', cream: css('--cream') || '#fcf7ef', rule: css('--rule') || '#e2d9cb',
   low: css('--success') || '#25e37c', mid: css('--warning') || '#f59e0b', crit: css('--error') || '#ef4444'
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -502,6 +502,31 @@ if (renderer) {
   const jointMat = std(C.purple, { metalness: 0.55, roughness: 0.28, envMapIntensity: 1.3, side: THREE.DoubleSide });
   const colGreen = new THREE.Color(C.green), ledOff = new THREE.Color(C.purple).lerp(new THREE.Color(C.bg), 0.35);   // an unlit light blends into its collar
   const robot = new THREE.Group(); world.add(robot);
+  // joint collar skin: purple metal with the Gitar mark in cream, four times around so one always faces the viewer.
+  // The mark is drawn from its path data (design/gitar/assets/Logos/gitar-icon-*.svg, viewBox -6 -6 207 201), not
+  // loaded as an image, which a file:// page could not upload to WebGL.
+  const GITAR_MARK = ['m79.109 61.8783-10.7394 37.7533h19.1616l10.7394-37.7533z',
+    'm77.4323 1.98047c-30.8832-6.23795-49.6271 3.77374-61.3722 24.16013-9.66315 16.7616-15.468059 43.0586-15.468059 69.0448 0 16.8266 2.434889 33.7676 6.781229 48.1656h67.57703l4.9639-17.113h-30.495c-3.6641 0-6.5695-1.44-8.4809-4.375v-.011l-.0118-.012c-1.8467-2.977-2.1761-6.232-1.2762-9.822l2.5231-9.13 15.8973-55.5276c.894-3.2916 2.7467-6.0892 5.4991-8.3748 2.7761-2.4345 5.8755-3.7023 9.2691-3.7023h44.3751c3.782 0 6.716 1.5059 8.51 4.607 1.853 2.9999 2.217 6.4046 1.194 10.095-2.329 8.2677-4.717 16.5234-7.169 24.7851-2.082 7.2618-4.158 14.5711-6.24 21.9329l42.922-18.6889c.729-.4107 1.541-.6131 2.394-.4464.864.1667 1.588.6607 2.187 1.3035 1.177 1.2619 1.488 2.8452 1.024 4.5178v.0119l-5.04 17.5458c-.224 1.387-1.124 2.345-2.388 2.857l-49.175 21.25s-3.358 11.809-4.546 16.113c-1.4937 5.428-3.0405 10.91-4.6461 16.463-.0177.054-.0765.238-.1588.488-.0588.173-.3.822-.3.822-1.1468 3.012-3.1171 5.53-5.8637 7.541-2.6525 2.161-5.5579 3.286-8.6927 3.286h-61.3251c13.0273 16.428 36.3175 23.523 57.8198 17.012 52.6086-15.947 117.9096-51.386 117.9096-91.5876 0-40.2002-66.647-82.8064-118.1977-93.21093z'];
+  // the canvas takes the band's own proportions (circumference x width), so a texel is square and the mark keeps its ratio
+  let collarSkin = null;
+  const collarMat = (rr, len) => {
+    const W = 2048, H = Math.round(W * len / (2 * Math.PI * rr)), key = W + 'x' + H;
+    if (collarSkin?.userData.key === key) return collarSkin;
+    collarSkin?.map.dispose(); collarSkin?.dispose();
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.fillStyle = C.purple; x.fillRect(0, 0, W, H); x.fillStyle = C.cream;
+    const s = 0.78 * H / 207;   // the mark's width (207 SVG units) runs along the band once turned, so it sets the size
+    // u (canvas x) runs around the collar, v (canvas y) along its axis, i.e. along the flow: turn the mark a quarter so
+    // it stands upright on the flat run, and draw each copy again one width over so the one at the seam (u = 0, facing
+    // the viewer) wraps
+    for (let k = 0; k < 4; k++) for (const dx of [-W, 0, W]) {
+      x.save(); x.translate(k * W / 4 + dx, H / 2); x.rotate(-Math.PI / 2); x.scale(s, s); x.translate(-100.5, -94.5);
+      GITAR_MARK.forEach(d => x.fill(new Path2D(d), 'evenodd')); x.restore();
+    }
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    collarSkin = std(0xffffff, { map, metalness: 0.45, roughness: 0.3, envMapIntensity: 1.3, side: THREE.DoubleSide });
+    collarSkin.userData.key = key; return collarSkin;
+  };
   const tv = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
   // a lathe turns about y; turned a quarter about z, its axis runs along the pipe (x)
   const lathe = (r, a, b, mat) => {
@@ -544,14 +569,15 @@ if (renderer) {
     const rail = [];
     for (let i = 0; i <= 160; i++) { const u = i / 160, t = curve.getTangentAt(u); rail.push(curve.getPointAt(u).add(tv.set(t.y, -t.x, 0).multiplyScalar(r * 0.8))); }
     robot.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 320, 0.012, 8), jointMat));
-    const rr = r * 1.14, n = Math.max(8, Math.round(curve.getLength() / 1.4));
-    for (let i = 1; i < n; i++) {
-      const u = i / n, p = curve.getPointAt(u);
-      if (p.y - r < halfW(p.x / SX)) continue;   // only where the tube runs outside the main pipe
-      const j = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 0.1, 48, 1, true), jointMat);
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 8), new THREE.MeshBasicMaterial({ color: ledOff }));
-      led.position.z = rr;   // the collar turns about z, so its local z still faces the viewer
-      j.add(led); j.position.copy(p); j.quaternion.setFromUnitVectors(Y_AXIS, curve.getTangentAt(u)); j.userData.u = u; robot.add(j);
+    // four evenly spaced collars, all on the straight top run (the tube is flat for |x| <= 2.4): a straight ring cannot hug a bend
+    const rr = r * 1.12, LEN = 0.4, FLOW = new THREE.Vector3(1, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      const xs = -2 + i * 4 / 3, p = new THREE.Vector3(xs * SX, tubeC(xs), 0), u = (xs + 3.3) / 6.6;
+      const j = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, LEN, 64, 1, true), collarMat(rr, LEN));
+      // a thin status light rings the collar's downstream edge (its local +y is the direction of flow)
+      const led = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.012, 8, 64), new THREE.MeshBasicMaterial({ color: ledOff }));
+      led.position.y = LEN / 2 + 0.012; led.rotation.x = Math.PI / 2;
+      j.add(led); j.position.copy(p); j.quaternion.setFromUnitVectors(Y_AXIS, FLOW); j.userData.u = u; robot.add(j);
     }
   }
 
@@ -788,8 +814,8 @@ if (renderer) {
     // the bypass's status lights chase each other in the direction of flow: the tube is run by a machine
     robot.children.forEach(j => {
       if (j.userData.u === undefined) return;
-      const on = reduceMotion ? 1 : Math.pow(0.5 + 0.5 * Math.cos(2 * Math.PI * (t * 0.6 - j.userData.u * 3)), 6), led = j.children[0];
-      led.material.color.copy(ledOff).lerp(colGreen, on); led.scale.setScalar(1 + 0.45 * on);
+      const on = reduceMotion ? 1 : Math.pow(0.5 + 0.5 * Math.cos(2 * Math.PI * (t * 0.6 - j.userData.u * 2)), 6), led = j.children[0];
+      led.material.color.copy(ledOff).lerp(colGreen, on);
     });
 
     // camera: ease to the default framing unless the viewer has taken over
